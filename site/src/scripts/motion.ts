@@ -1,7 +1,8 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-import { state, STATIONS } from "./state";
+import { paintBar } from "./sky";
+import { deepAt, state, STATIONS } from "./state";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -15,11 +16,26 @@ const PINNED = "(min-width: 960px) and (min-height: 640px)";
 function trackStations(still: boolean) {
   const enter: number[] = STATIONS.map((_, i) => (i ? 0 : 1));
   const links = all<HTMLAnchorElement>("[data-nav]");
+  const dusk = one(".sky-bg .dusk");
+  const space = one(".sky-bg .deep");
   let current = "";
+  let depth = -1;
   const publish = () => {
     const p = enter.reduce((a, b) => a + b, -1);
     // Without motion the scene cuts between stations instead of travelling.
     state.progress = still ? Math.round(p) : p;
+    const deep = deepAt(state.progress);
+    if (deep !== depth) {
+      depth = deep;
+      // White turns blue before it turns black, as an evening does.
+      dusk.style.opacity = Math.min(1, deep * 2).toFixed(3);
+      space.style.opacity = Math.max(0, deep * 1.7 - 0.7).toFixed(3);
+      const dark = deep > 0.32;
+      if (dark !== "deep" in document.documentElement.dataset) {
+        document.documentElement.toggleAttribute("data-deep", dark);
+        paintBar();
+      }
+    }
     const here = STATIONS[Math.round(p)]!;
     if (here !== current) {
       current = here;
@@ -106,6 +122,83 @@ function words() {
         .to(lines[i]!, { autoAlpha: 0, y: -26, duration: 0.18 }, t + 0.76);
   });
   tl.to({}, { duration: 0.12 });
+}
+
+/* ------------------------------------------------------ four steps told by dots */
+/** Where along the section each step hands over to the next; the shapes in scene/dots.ts keep the same beat. */
+const BEATS = [0, 0.24, 0.47, 0.8, 1];
+
+function dots() {
+  const steps = all("[data-dot-step]");
+  const tl = gsap.timeline({ scrollTrigger: { trigger: ".dots", start: "top top", end: "bottom bottom", scrub: 0.5 }, defaults: { ease: "none" } });
+  steps.forEach((el, i) => {
+    const title = el.querySelector<HTMLElement>("h3")!;
+    const rest = [...el.children].slice(1);
+    const [from, to] = [BEATS[i]!, BEATS[i + 1]!];
+    if (i)
+      tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.035 }, from)
+        .fromTo(title, { "--part": 1, y: 60 }, { "--part": 0, y: 0, duration: 0.07, ease: "power2.out" }, from)
+        .fromTo(rest, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.045, ease: "power2.out" }, from + 0.035);
+    if (i < steps.length - 1)
+      tl.to(title, { "--part": 1, y: -60, duration: 0.06, ease: "power2.in" }, to - 0.06)
+        .to(rest, { opacity: 0, y: -24, duration: 0.03, ease: "power2.in" }, to - 0.06)
+        .to(el, { opacity: 0, duration: 0.03 }, to - 0.03);
+  });
+  tl.set({}, {}, 1);
+  gsap.from(steps[0]!.children, { opacity: 0, y: 40, stagger: 0.1, duration: 0.9, ease: "expo.out", scrollTrigger: { trigger: ".dots", start: "top 30%", toggleActions: "play none none reverse" } });
+}
+
+/** The rail is a scroll bar for the dot section. */
+function rail() {
+  const el = one("[data-dot-rail]");
+  const names = all("[data-dot-step] h3").map((h) => h.textContent!.trim());
+  const abort = new AbortController();
+  const on = { signal: abort.signal };
+  let step = -1;
+  /** Where a key press is heading, so that quick presses add up. */
+  let aim = -1;
+  let settle = 0;
+  const st = ScrollTrigger.create({
+    trigger: ".dots",
+    start: "top top",
+    end: "bottom bottom",
+    onUpdate: (s) => draw(s.progress),
+    onRefresh: (s) => draw(s.progress),
+  });
+  function draw(p: number) {
+    el.style.setProperty("--at", p.toFixed(4));
+    const now = BEATS.findLastIndex((b, i) => i < names.length && p >= b);
+    if (now === step) return;
+    step = now;
+    el.setAttribute("aria-valuenow", String(now + 1));
+    el.setAttribute("aria-valuetext", names[now]!);
+  }
+  const go = (p: number, behavior: ScrollBehavior) => window.scrollTo({ top: st.start + gsap.utils.clamp(0, 1, p) * (st.end - st.start), behavior });
+  const rows = el.children;
+  const drag = (e: PointerEvent) => {
+    const a = rows[0]!.getBoundingClientRect();
+    const b = rows[rows.length - 1]!.getBoundingClientRect();
+    go((e.clientY - a.top - a.height / 2) / (b.top - a.top), "instant");
+  };
+  el.addEventListener("pointerdown", (e) => (el.setPointerCapture(e.pointerId), (el.dataset.held = ""), drag(e)), on);
+  el.addEventListener("pointermove", (e) => el.hasPointerCapture(e.pointerId) && drag(e), on);
+  el.addEventListener("lostpointercapture", () => delete el.dataset.held, on);
+  el.addEventListener(
+    "keydown",
+    (e) => {
+      const now = aim < 0 ? step : aim;
+      const to = { ArrowDown: now + 1, ArrowRight: now + 1, ArrowUp: now - 1, ArrowLeft: now - 1, Home: 0, End: names.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const i = (aim = gsap.utils.clamp(0, names.length - 1, to));
+      clearTimeout(settle);
+      settle = window.setTimeout(() => (aim = -1), 1200);
+      // Land where the step's own shape is complete.
+      go([0, 0.36, 0.58, 1][i]!, "smooth");
+    },
+    on,
+  );
+  return () => abort.abort();
 }
 
 /* ---------------------------------------------------- tiles through the handset */
@@ -211,12 +304,14 @@ export function initMotion() {
     if (!still) {
       hero();
       words();
-      orbit();
+      dots();
     }
+    const stopRail = still ? null : rail();
+    if (!still) orbit();
     const stopAgents = agents(pinned && !still);
     if (!still) headings();
     trackStations(still);
-    return stopAgents;
+    return () => (stopRail?.(), stopAgents());
   });
   document.fonts.ready.then(() => ScrollTrigger.refresh());
 }

@@ -21,7 +21,8 @@ Any static file server works.
 
 ## Change the home page
 
-Services, text and contact details are in `site/src/data/services.ts`.
+Services, text, the four steps of the dot section and contact details are in
+`site/src/data/services.ts`. The dots themselves are in `site/src/scripts/scene/dots.ts`.
 
 ```bash
 cd site

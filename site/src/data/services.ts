@@ -174,6 +174,14 @@ export const services: Service[] = [
 export const featured = services.filter((s) => s.featured);
 export const shared = services.filter((s) => !s.featured);
 
+/** The dot section: one line per shape, in the order the dots take them. */
+export const steps = [
+  { title: "Pick a direction", text: "One goal, agreed before anything is built." },
+  { title: "Open up the options", text: "Ideas, data and users, laid out where everyone can see them." },
+  { title: "Bring it together", text: "Design, models and code become one product." },
+  { title: "Send it out", text: "Deployed, and in the hands of the people it was made for." },
+];
+
 export const site = {
   name: "Compass Nexus iQ",
   title: "Compass Nexus iQ | AI & Digital Engineering",

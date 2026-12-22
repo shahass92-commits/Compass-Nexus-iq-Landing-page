@@ -5,8 +5,9 @@ import {
   type IUniform,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { state, STATIONS, type Station } from "../state";
+import { deepAt, state, STATIONS, type Station } from "../state";
 import { buildCutaway } from "./cutaway";
+import { buildDots } from "./dots";
 import { buildPhone } from "./phone";
 import * as S from "./shaders";
 
@@ -115,12 +116,13 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
   /* ------------------------------------------------------------------------- sun */
   const ball = (r: number, detail = 64) => new SphereGeometry(r, detail, Math.round(detail * 0.66));
   const sun = new Group();
+  const glowSize = { value: 9 };
   const sunBall = new Mesh(ball(2.6, 96), new ShaderMaterial({ vertexShader: S.sphereVert, fragmentShader: S.sunFrag, uniforms: { ...shared } }));
   const glow = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
       vertexShader: S.glowVert, fragmentShader: S.glowFrag, transparent: true, premultipliedAlpha: true, depthWrite: false,
-      uniforms: { ...shared, uSize: { value: 9 }, uInner: { value: 0.28 }, uPower: { value: 1 }, uColor: { value: new Color(1, 0.5, 0.16) } },
+      uniforms: { ...shared, uSize: glowSize, uInner: { value: 0.28 }, uPower: { value: 1 }, uColor: { value: new Color(1, 0.5, 0.16) } },
     }),
   );
   glow.renderOrder = -2;
@@ -229,9 +231,12 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
     starGeo.setAttribute("aS", new BufferAttribute(s, 1));
   }
   const px = { value: 1 };
-  const stars = new Points(starGeo, new ShaderMaterial({ vertexShader: S.starVert, fragmentShader: S.starFrag, transparent: true, premultipliedAlpha: true, depthWrite: false, uniforms: { ...shared, uPx: px } }));
+  const starFade = { value: 1 };
+  const stars = new Points(starGeo, new ShaderMaterial({ vertexShader: S.starVert, fragmentShader: S.starFrag, transparent: true, premultipliedAlpha: true, depthWrite: false, uniforms: { ...shared, uPx: px, uFade: starFade } }));
   stars.renderOrder = -3;
   scene.add(stars);
+
+  const dots = buildDots();
 
   /* ------------------------------------------------------------------ camera shots */
   let wide = true;
@@ -255,6 +260,9 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
       case "words":
         // Half circle past the sun: the planets cross between the letters.
         return { pos: polar(wide ? 25 : 34, 74 + mix(-17, 17, l.words), wide ? 0.8 : 1.4), look: new Vector3(0, 0, 0), x: 0, y: wide ? -0.17 : -0.12 };
+      case "dots":
+        // So far out that the whole system closes to a point before the dots begin.
+        return { pos: new Vector3(2, 5, 27).setLength(170), look: new Vector3(0, 0, 0), x: 0, y: 0 };
       case "orbit":
         return { pos: new Vector3(4, 13, wide ? 27 : 38), look: new Vector3(0, 0, 0), x: 0, y: -0.62 };
       case "ai-agents": {
@@ -284,7 +292,7 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
   /** Where a section scrolls instead of pinning, its picture scrolls away with it, clear of the text. */
   const lift = (i: number) => {
     const s = STATIONS[i]!;
-    if (!state.moving || s === "words" || s === "orbit" || s === "hero" || (wide && s !== "contact")) return 0;
+    if (!state.moving || s === "words" || s === "dots" || s === "orbit" || s === "hero" || (wide && s !== "contact")) return 0;
     return state.local[s] * state.travel[s] * (s === "immersive" ? 0.5 : 1);
   };
   /** Distance from camera to the row of shared planets. */
@@ -336,8 +344,11 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
     time.value += dt * live;
     const t = time.value;
     p += (state.progress - p) * ease;
-    day.value = state.day;
-    const d = state.day;
+    const deep = deepAt(p);
+    const d = state.day * (1 - deep);
+    day.value = d;
+    starFade.value = 1 - deep;
+    const dotsAt = at("dots");
 
     if (Math.abs(d - skyWas) > 0.002) {
       skyWas = d;
@@ -371,9 +382,9 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
     fill.target.position.copy(look);
 
     /* planets */
-    const parked = smooth(0.35, 1, p) * (1 - smooth(1.05, 1.6, p)) + smooth(2.35, 2.95, p);
+    const parked = smooth(0.35, 1, p) * (1 - smooth(1.05, 1.6, p)) + smooth(at("orbit") + 0.35, at("orbit") + 0.95, p);
     const row = smooth(at("more") - 0.85, at("more") - 0.1, p);
-    const orbits = Math.max(1 - smooth(0.3, 0.9, p), smooth(1.2, 1.9, p) * (1 - smooth(2.2, 2.8, p)));
+    const orbits = Math.max(1 - smooth(0.3, 0.9, p), smooth(at("orbit") - 0.8, at("orbit") - 0.1, p) * (1 - smooth(at("orbit") + 0.2, at("orbit") + 0.8, p)));
     planets.forEach((q) => {
       if (parked < 0.02) q.drift += q.speed * dt * live;
       if (q.drift > Math.PI) q.drift -= Math.PI * 2;
@@ -395,14 +406,16 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
       }
       const away = AWAY[q.id];
       if (away) size *= smooth(0.15, 0.8, Math.abs(p - at(away)));
-      q.mesh.scale.setScalar(Math.max(0.001, size));
+      q.mesh.scale.setScalar(Math.max(0.001, size * (1 - deep)));
       q.mesh.position.copy(q.pos);
       if (q.id !== "immersive") q.mesh.rotation.y = t * 0.12 + q.deg + (slot >= 0 ? state.local.more * 2 : 0);
-      (q.ring.material as LineBasicMaterial).opacity = orbits * mix(0.3, 0.26, d) + 0.05;
+      (q.ring.material as LineBasicMaterial).opacity = orbits * mix(0.3, 0.26, d) + 0.05 * (1 - deep);
     });
 
     /* sun, its mark and the bearing that lights every glass edge */
     sunBall.rotation.y = t * 0.03;
+    sunBall.scale.setScalar(Math.max(0.001, 1 - deep));
+    glowSize.value = 9 * (1 - deep);
     const markOn = 1 - smooth(0.12, 0.6, p) + smooth(at("contact") - 0.45, at("contact"), p);
     mark.visible = markOn > 0.01;
     rod.opacity = markOn;
@@ -435,6 +448,7 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
 
     /* SaaS modules */
     saas.position.copy(planet("saas").pos);
+    saas.scale.setScalar(Math.max(0.001, 1 - deep));
     const sNear = smooth(at("saas") - 0.8, at("saas") - 0.1, p);
     blocks.forEach((b, n) => {
       const a = b.userData.a + t * 0.14 + state.local.saas * 1.5;
@@ -529,7 +543,9 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
       }
     }
 
-    renderer.render(scene, camera);
+    if (deep < 0.995) renderer.render(scene, camera);
+    else renderer.clear();
+    if (deep > 0.01) dots.render(renderer, dt, smooth(dotsAt - 0.5, dotsAt, p), smooth(dotsAt, dotsAt + 0.6, p));
   }
 
   function resize() {
@@ -543,6 +559,7 @@ export function createWorld(canvas: HTMLCanvasElement, font: string): World {
     camera.aspect = w / h;
     camera.fov = 34;
     camera.updateProjectionMatrix();
+    dots.resize(w, h, ratio);
   }
 
   resize();

@@ -1,5 +1,6 @@
 import { initGlass } from "./glass";
 import { initMotion, tweenDay } from "./motion";
+import { paintBar } from "./sky";
 import { state } from "./state";
 
 const root = document.documentElement;
@@ -19,11 +20,10 @@ initMotion();
 
 /* ------------------------------------------------------------------------ sky */
 const sky = document.querySelector<HTMLButtonElement>("[data-sky-switch]")!;
-const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
 function applySky(name: "day" | "night") {
   root.dataset.sky = name;
   sky.setAttribute("aria-checked", String(name === "night"));
-  themeColor.content = name === "night" ? "#081539" : "#ffffff";
+  paintBar();
 }
 applySky(root.dataset.sky === "night" ? "night" : "day");
 sky.addEventListener("click", () => {
@@ -92,6 +92,31 @@ addEventListener(
     if (e.pointerType !== "mouse") return;
     state.pointer.x = (e.clientX / innerWidth) * 2 - 1;
     state.pointer.y = (e.clientY / innerHeight) * 2 - 1;
+  },
+  { passive: true },
+);
+
+/* A mouse moves the dots by hovering; a finger does it while it scrolls. Touch
+   events are used for the finger because the browser ends pointer events as
+   soon as it takes over the scroll. */
+const finger = state.finger;
+const point = (x: number, y: number) => {
+  finger.x = (x / innerWidth) * 2 - 1;
+  finger.y = 1 - (y / innerHeight) * 2;
+  finger.on = 1;
+};
+const lift = () => (finger.on = 0);
+addEventListener("pointermove", (e) => e.pointerType === "mouse" && point(e.clientX, e.clientY), { passive: true });
+root.addEventListener("pointerleave", lift);
+for (const type of ["touchstart", "touchmove"] as const)
+  addEventListener(type, (e) => point(e.touches[0]!.clientX, e.touches[0]!.clientY), { passive: true });
+for (const type of ["touchend", "touchcancel"] as const) addEventListener(type, lift, { passive: true });
+addEventListener(
+  "pointerdown",
+  (e) => {
+    if ((e.target as Element).closest("a, button, [role=slider]")) return;
+    point(e.clientX, e.clientY);
+    finger.taps++;
   },
   { passive: true },
 );

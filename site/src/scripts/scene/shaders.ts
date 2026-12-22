@@ -84,5 +84,5 @@ export const starVert = /* glsl */ `
 attribute float aS;varying float vA;uniform float uTime,uPx;
 void main(){vec4 m=modelViewMatrix*vec4(position,1.);vA=.45+.55*sin(uTime*.7+aS*40.);gl_PointSize=(aS*2.2+.7)*uPx;gl_Position=projectionMatrix*m;}`;
 export const starFrag = /* glsl */ `
-varying float vA;uniform float uDay;
-void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.1,d)*vA*(1.-uDay);gl_FragColor=vec4(vec3(.84,.91,1.)*a,0.);}`;
+varying float vA;uniform float uDay,uFade;
+void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.1,d)*vA*(1.-uDay)*uFade;gl_FragColor=vec4(vec3(.84,.91,1.)*a,0.);}`;

@@ -2,6 +2,7 @@
 export const STATIONS = [
   "hero",
   "words",
+  "dots",
   "orbit",
   "ai-agents",
   "saas",
@@ -26,6 +27,16 @@ export const state = {
   /** 0 is night, 1 is day. Tweened by the sky switch. */
   day: document.documentElement.dataset.sky === "night" ? 0 : 1,
   pointer: { x: 0, y: 0 },
+  /** Mouse or finger over the dots, from -1 to 1 with y up. `on` is 1 while it is there. */
+  finger: { x: 0, y: 0, on: 0, taps: 0 },
   /** False when the visitor pauses motion or asks for reduced motion. */
   moving: true,
 };
+
+const DOTS = STATIONS.indexOf("dots");
+const ramp = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** How dark the page is at a given progress: the dots are light, so their section is deep space. */
+export const deepAt = (p: number) => ramp(DOTS - 0.85, DOTS - 0.35, p) * (1 - ramp(DOTS + 0.3, DOTS + 0.8, p));
