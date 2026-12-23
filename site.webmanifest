@@ -2,7 +2,7 @@
   "name": "Compass Nexus iQ",
   "short_name": "Compass iQ",
   "description": "Intelligent navigation for the Technopark corridor.",
-  "start_url": "/",
+  "start_url": "mobility/",
   "display": "standalone",
   "background_color": "#05070c",
   "theme_color": "#05070c",
