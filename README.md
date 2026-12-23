@@ -4,7 +4,7 @@ The public website for Compass Nexus iQ, Thiruvananthapuram. Two pages:
 
 | Address | Page | Source |
 | --- | --- | --- |
-| `/` | AI & Digital Engineering: eight services as a 3D solar system | `site/` (Astro, GSAP, three.js) |
+| `/` | AI & Digital Engineering: eight services and how we engineer agents with Claude | `site/` (Astro, GSAP, three.js) |
 | `/mobility/` | Intelligent Navigation: Compass Travel & Transportation, Opus 5.5 Special Edition | `mobility/index.html`, `assets/css/`, `assets/js/` |
 
 The host serves this repository as plain files, with no build step, backend or
@@ -21,8 +21,8 @@ Any static file server works.
 
 ## Change the home page
 
-Services, text, the four steps of the dot section and contact details are in
-`site/src/data/services.ts`. The dots themselves are in `site/src/scripts/scene/dots.ts`.
+Services, the drifting lines of the second section, the example agents and the
+contact details are in `site/src/data/services.ts`.
 
 ```bash
 cd site
@@ -33,6 +33,22 @@ npm run build:root   # writes ../index.html and ../assets/home/
 
 Commit the source together with `index.html` and `assets/home/`. Do not edit
 those two by hand: the next build replaces them.
+
+How it moves:
+
+- `scripts/ring.ts`: the ring of cards around the headline. It drifts, can be dragged and has a pause button.
+- `scripts/cloud.ts`: one cloud of dots (three.js) for the whole page. It starts as the grid behind the
+  headline, becomes a picture for each section and ends as the company name. A pointer or finger pushes it aside.
+- `scripts/motion.ts`: decides which picture the dots draw, and moves the drifting lines with the scroll.
+
+With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still.
+
+The pictures are our own 3D models. They are defined in `site/bake/models.js` and rendered into
+`site/public/assets/home/dots/`; run this only after changing a model (needs Playwright with Chromium):
+
+```bash
+node bake/bake.mjs robot   # no name renders them all
+```
 
 ## Structure
 
@@ -50,9 +66,7 @@ robots.txt, sitemap.xml, site.webmanifest
 
 ## URL flags
 
-Home page: `?sky=day` / `?sky=night`.
-
-Travel page (also accepted at `/`, which forwards them, like old `/#fleet` links):
+Travel page only (also accepted at `/`, which forwards them, like old `/#fleet` links):
 
 - `?bg=light` / `?bg=dark` — force the background theme for a share link
 - `?motion=1` — keep animations on even when the OS asks for reduced motion

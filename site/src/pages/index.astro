@@ -1,45 +1,34 @@
 ---
 import Base from "../layouts/Base.astro";
-import Frame from "../components/Frame.astro";
 import Nav from "../components/Nav.astro";
 import Hero from "../components/Hero.astro";
-import Words from "../components/Words.astro";
-import Dots from "../components/Dots.astro";
-import Orbit from "../components/Orbit.astro";
+import Letters from "../components/Letters.astro";
+import Track from "../components/Track.astro";
 import Agents from "../components/Agents.astro";
-import Feature from "../components/Feature.astro";
-import Shared from "../components/Shared.astro";
 import Contact from "../components/Contact.astro";
-import { featured, services, shared, steps } from "../data/services";
-
-const [agents, ...rest] = featured;
-// What the scene names while the planet is open and while the agents are linked.
-const parts = ["Surface", "Mesh", "Mantle", "Core"];
-const roles = ["Planner", "Researcher", "Builder", "Reviewer"];
+import { services } from "../data/services";
+const [agents, ...rest] = services;
 ---
 
 <Base>
-  <div class="sky-bg" aria-hidden="true"><i></i><i></i><i class="dusk"></i><i class="deep"></i></div>
-  <canvas id="space" aria-hidden="true"></canvas>
-  <Frame />
+  <canvas id="ink" aria-hidden="true"></canvas>
   <Nav />
-
   <main id="main" tabindex="-1">
     <Hero />
-    <Words />
-    <Dots steps={steps} />
-    <Orbit services={services} />
-    <Agents service={agents} />
-    {rest.map((s) => <Feature service={s} />)}
-    <Shared services={shared} />
+    <Letters />
+    <section class="services" id="services" aria-label="Services">
+      <Track services={[agents!]} />
+    </section>
+    <Agents />
+    <section class="services" aria-label="More services">
+      <Track services={rest} />
+      <nav class="switch dock" aria-label="Services" data-switch>
+        <b aria-hidden="true"></b>
+        {services.map((s) => <a href={`#${s.id}`}>{s.short}</a>)}
+      </nav>
+    </section>
     <Contact />
   </main>
-
-  <div class="scene-labels" aria-hidden="true">
-    {roles.map((r, i) => <span data-anchor={`agent:${i}`}>{r}</span>)}
-    {parts.map((p) => <span data-anchor={`part:${p.toLowerCase()}`}>{p}</span>)}
-  </div>
-
   <script>
     import "../scripts/main";
   </script>

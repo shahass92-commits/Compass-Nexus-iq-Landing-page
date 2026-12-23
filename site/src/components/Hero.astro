@@ -1,25 +1,36 @@
 ---
-/**
- * The name is drawn twice: solid letters behind the canvas and a clear outline
- * in front of it, so planets pass between the two and the name stays readable.
- */
+import { services } from "../data/services";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+/** Every card goes somewhere: the eight services, how agents are built, and the way to start. */
+const tiles = [
+  ...services.map((s) => ({ href: `#${s.id}`, name: s.short, picture: s.picture, tint: s.tint })),
+  { href: "#agent-engineering", name: "Built with Claude", picture: "kit", tint: "#6f9bff" },
+  { href: "#contact", name: "Start a project", picture: "plane", tint: "#7fb6ff" },
+];
+/** Spread look-alikes apart, so blue does not follow blue. */
+const order = [0, 5, 1, 3, 8, 6, 2, 9, 4, 7];
 ---
 
-<section class="station hero" id="top" data-station="hero">
-  <div class="layer back" aria-hidden="true">
-    <div class="wordmark solid" data-wordmark-back><span>COMPASS</span> <span>NEXUS iQ</span></div>
-  </div>
-
-  <div class="layer front">
-    <h1 class="wordmark outline" data-wordmark-front><span>COMPASS</span> <span>NEXUS iQ</span></h1>
-    <p class="headline" data-hero-headline>Engineering the Next Dimension of Intelligence.</p>
-    <p class="lead" data-hero-lead>
-      From autonomous AI agents to immersive digital experiences. We design, build and deploy intelligent technology.
-    </p>
-    <div class="row" data-hero-row>
-      <a class="btn btn-raised btn-lg" href="#contact">Start a project</a>
-      <a class="btn btn-raised btn-lg" href="#ai-agents">See the agents</a>
+<section class="hero" id="top" data-hero>
+  <div class="hero-copy">
+    <h1 data-title>Engineering the Next Dimension of&nbsp;Intelligence.</h1>
+    <p class="lead">From autonomous AI agents to immersive digital experiences. We design, build and deploy intelligent technology.</p>
+    <div class="row">
+      <a class="btn btn-blue" href="#contact"><span>Start a project</span></a>
+      <a class="btn" href="#agent-engineering"><span>See the agents</span></a>
     </div>
-    <p class="tagline glass lit" data-hero-tag>INTELLIGENCE · DESIGN · ENGINEERING</p>
   </div>
+  <div class="ring" data-ring>
+    {
+      order.map((k) => tiles[k]!).map((t) => (
+        <a class="tile" href={t.href} style={`--tint:${t.tint}`} data-tile draggable="false">
+          <span>{t.name}</span>
+          <i><img src={`${base}assets/home/dots/${t.picture}.webp`} width="480" height="480" alt="" draggable="false" /></i>
+        </a>
+      ))
+    }
+  </div>
+  <button class="btn btn-round pause" type="button" data-pause aria-pressed="false" aria-label="Pause the moving cards">
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="on" d="M5.5 3.5v9M10.5 3.5v9" /><path class="off" d="M5.5 3.2v9.6L13 8z" /></svg>
+  </button>
 </section>

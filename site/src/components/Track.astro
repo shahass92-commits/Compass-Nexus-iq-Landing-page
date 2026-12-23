@@ -1,0 +1,46 @@
+---
+import type { Service } from "../data/services";
+import Lines from "./Lines.astro";
+import Picture from "./Picture.astro";
+/**
+ * Services beside a sheet of glass. On wide screens the glass stays while the
+ * words pass, and the dots inside it turn into the next picture; on narrow
+ * ones every service brings its own.
+ */
+interface Props {
+  services: Service[];
+}
+const { services } = Astro.props;
+---
+
+<div class="track" data-track>
+  <div class="stage back" style={`--tint:${services[0]!.tint}`} data-stage aria-hidden="true">
+    <div class="frame"><i class="aura"></i></div>
+    <figure class="picture" data-stage-picture></figure>
+  </div>
+  <div class="stage front" aria-hidden="true"><div class="rim"></div></div>
+  <div class="words">
+    {
+      services.map((s) => (
+        <article class="service" id={s.id} style={`--tint:${s.tint}`} data-service data-stop="picture">
+          <div class="frame own">
+            <i class="aura" />
+            <Picture name={s.picture} />
+          </div>
+          <h2 class="head">
+            <Lines lines={s.title} indent={[0, 0.62, 0.12]} />
+          </h2>
+          <p class="lead">{s.lead}</p>
+          <ul class:list={["items", { chips: !s.items[0]!.text }]}>
+            {s.items.map((it) => (
+              <li>
+                <strong>{it.name}</strong>
+                {it.text && <span>{it.text}</span>}
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))
+    }
+  </div>
+</div>

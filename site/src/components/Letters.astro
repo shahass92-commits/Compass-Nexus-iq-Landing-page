@@ -1,0 +1,15 @@
+---
+import { letters } from "../data/services";
+import Lines from "./Lines.astro";
+import Picture from "./Picture.astro";
+const patterns = [[0.1, 0.42], [0.3, 0, 0.18], [0.06, 0.3], [0.2, 0.04], [0, 0.26], [0.14, 0.4]];
+---
+
+<section class="letters" id="about" aria-label="What we do">
+  <div class="verse">
+    {letters.map((g, i) => <p><Lines lines={g} indent={patterns[i % patterns.length]} /></p>)}
+  </div>
+  <div class="beside" data-stop="picture">
+    <Picture name="compass" />
+  </div>
+</section>

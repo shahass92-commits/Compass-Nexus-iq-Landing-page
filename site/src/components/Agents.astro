@@ -1,40 +1,54 @@
 ---
-import type { Service } from "../data/services";
-import LayeredText from "./LayeredText.astro";
-interface Props {
-  service: Service;
-}
-const { service: s } = Astro.props;
+import { jobs } from "../data/services";
+import Lines from "./Lines.astro";
+import Picture from "./Picture.astro";
+/** How an agent is put together, shown on three example jobs. Without scripts all three are listed. */
 ---
 
-<section class="station feature agents" id={s.id} data-station={s.id} aria-labelledby={`${s.id}-t`}>
-  <div class="layer front stick">
-    <div class="copy">
-      <p class="kick"><span>{s.n}</span>{s.name}</p>
-      <LayeredText id={`${s.id}-t`} text={s.title ?? s.name} />
-      <p class="lead">{s.lead}</p>
-      <div class="glass lit panel accordion" data-agents>
+<section class="agents" id="agent-engineering" aria-labelledby="agents-t">
+  <div class="agents-top">
+    <div>
+      <h2 class="head" id="agents-t"><Lines lines={["Agents, engineered", "with Claude."]} indent={[0, 0.5]} /></h2>
+      <p class="lead">
+        Claude, the AI model made by Anthropic, does the thinking. We engineer what surrounds it: the tools it may use, the
+        rules it follows and the moment a person decides.
+      </p>
+    </div>
+    <div class="agents-pic" data-stop="picture"><Picture name="kit" /></div>
+  </div>
+
+  <div class="bench frame" data-bench>
+    <div class="bench-top">
+      <p id="bench-t">Pick a job to see how its agent would be built.</p>
+      <div class="switch" role="tablist" aria-labelledby="bench-t" data-tabs>
+        <b aria-hidden="true"></b>
         {
-          s.items.map((it, i) => (
-            <div class="acc" data-open={i === 0 ? "" : undefined}>
-              <h3>
-                <button
-                  type="button"
-                  id={`agent-${i}`}
-                  aria-expanded={i === 0 ? "true" : "false"}
-                  aria-controls={`agent-${i}-p`}
-                >
-                  <i aria-hidden="true" />
-                  {it.name}
-                </button>
-              </h3>
-              <div class="acc-body" id={`agent-${i}-p`} role="region" aria-labelledby={`agent-${i}`}>
-                <p>{it.text}</p>
-              </div>
-            </div>
+          jobs.map((j, i) => (
+            <button role="tab" type="button" id={`tab-${j.id}`} aria-controls={`job-${j.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? undefined : -1}>
+              {j.short}
+            </button>
           ))
         }
       </div>
     </div>
+    {
+      jobs.map((j, i) => (
+        <div class="job" role="tabpanel" id={`job-${j.id}`} aria-labelledby={`tab-${j.id}`} data-on={i === 0 ? "" : undefined}>
+          <div class="goal">
+            <h3>{j.name} agent</h3>
+            <p>{j.goal}</p>
+          </div>
+          <dl>
+            {j.parts.map((p) => (
+              <div data-part>
+                <dt>{p.feature}</dt>
+                <dd>{p.use}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))
+    }
+    <i class="rim" aria-hidden="true"></i>
   </div>
 </section>
