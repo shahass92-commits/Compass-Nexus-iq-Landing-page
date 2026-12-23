@@ -33,6 +33,8 @@ interface Stop extends StopSpec {
 }
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+/** How deep a picture is, as a part of its width. */
+const RELIEF = 0.36;
 const ease = (t: number) => t * t * (3 - 2 * t);
 /** Same dots, same order, every visit. */
 const noise = (i: number, k: number) => {
@@ -139,6 +141,15 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     const [a, b] = await Promise.all([load(src), load(src.replace(".webp", "-depth.webp"))]);
     const p = pixels(a, N, N);
     const depth = pixels(b, M, M);
+    // The rim of an object takes the depth of the object beside it, or it would stay behind when the picture turns.
+    const deep = (x: number, y: number) => {
+      for (let r = 0; r < 4; r++) {
+        let d = 0;
+        for (let v = Math.max(0, y - r); v <= Math.min(M - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(M - 1, x + r); u++) d = Math.max(d, depth[(v * M + u) * 4]!);
+        if (d > 24) return d / 255;
+      }
+      return 0;
+    };
     const c = Math.cos(0.26);
     const s = Math.sin(0.26);
     const walk = (cells: number, visit?: (x: number, y: number, i: number) => void) => {
@@ -179,8 +190,8 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       const light = r * 0.3 + g * 0.59 + bl * 0.11;
       shape.xy[k * 2] = x;
       shape.xy[k * 2 + 1] = y;
-      const d = depth[(((y * M) | 0) * M + ((x * M) | 0)) * 4]! / 255;
-      shape.z[k] = alpha > 0.8 ? d - 0.5 : -0.3;
+      const d = deep((x * M) | 0, (y * M) | 0);
+      shape.z[k] = d ? d - 0.5 : -0.3;
       // Ink on white: the darker the spot, the wider the dot. Pale spots are also deepened a little so they hold on the page.
       shape.size[k] = Math.sqrt(alpha) * (1.16 - 0.52 * light ** 1.6);
       // White paper shows between the dots and washes the picture out; stronger colour makes up for it.
@@ -295,7 +306,11 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   let raf = 0;
   let last = 0;
   let quiet = 0;
+  /** When the page was last scrolled or touched, and how lively a resting picture is. */
+  let stirred = 0;
+  let life = 0;
   let gone = false;
+  const turn = { x: 0, y: 0 };
   const hand = { x: -9999, y: -9999, on: false, px: -9999, py: -9999, force: 0 };
 
   function measure() {
@@ -362,8 +377,28 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     hand.py = hy;
     const dayA = ra.width / sa.pitch;
     const dayB = rb.width / sb.pitch;
-    const tiltX = hand.on ? clamp((hx / W - 0.5) * 2, -1, 1) : 0;
-    const tiltY = hand.on ? clamp((hy / H - 0.5) * 2, -1, 1) : 0;
+    // A picture has depth, so it can turn: it looks towards the pointer, and sways by itself for a few
+    // seconds after the page was last scrolled or touched. Then it comes to rest and the drawing stops.
+    const solidA = A.kind === "picture";
+    const solidB = B.kind === "picture";
+    const lively = now - stirred < 3600 && (m < 0.5 ? solidA : solidB);
+    life += ((lively ? 1 : 0) - life) * (1 - Math.exp(-dt * (lively ? 1.8 : 2.6)));
+    if (life < 0.004) life = 0;
+    const t = now / 1000;
+    turn.x += ((hand.on ? clamp((hx / W - 0.5) * 2, -1, 1) : 0) - turn.x) * (1 - Math.exp(-dt * 6));
+    turn.y += ((hand.on ? clamp((hy / H - 0.5) * 2, -1, 1) : 0) - turn.y) * (1 - Math.exp(-dt * 6));
+    const yaw = turn.x * 0.3 + Math.sin(t * 0.95) * 0.36 * life;
+    const pitch = turn.y * 0.16 + Math.sin(t * 0.7 + 1) * 0.15 * life;
+    const yc = Math.cos(yaw);
+    const ys = Math.sin(yaw);
+    const pc = Math.cos(pitch);
+    const ps = Math.sin(pitch);
+    const midAx = ra.left + ra.width / 2;
+    const midAy = ra.top + ra.height / 2;
+    const midBx = rb.left + rb.width / 2;
+    const midBy = rb.top + rb.height / 2;
+    const flying = m > 0 && m < 1;
+    const whirl = solidA && solidB ? 1.9 : 1.1;
     const spread = Math.min(W, H) * 0.34;
     const drag = Math.exp(-dt * 11);
     const cool = Math.exp(-dt * 3.4);
@@ -372,16 +407,53 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     for (let i = 0; i < COUNT; i++) {
       const i2 = i * 2;
       const i3 = i * 3;
-      const own = ease(clamp((m * 1.55 - lag[i]! * 0.55) / 1));
-      const zA = sa.z[i]! * ra.width * 0.05;
-      const zB = sb.z[i]! * rb.width * 0.05;
-      const ax = ra.left + sa.xy[i2]! * ra.width - zA * tiltX;
-      const ay = ra.top + sa.xy[i2 + 1]! * ra.height - zA * tiltY;
-      const bx = rb.left + sb.xy[i2]! * rb.width - zB * tiltX;
-      const by = rb.top + sb.xy[i2 + 1]! * rb.height - zB * tiltY;
-      const loose = Math.sin(own * Math.PI) * spread;
-      const tx = ax + (bx - ax) * own + swirl[i2]! * loose;
-      const ty = ay + (by - ay) * own + swirl[i2 + 1]! * loose;
+      // The next picture opens from its heart outwards, like the flower.
+      const own = flying ? ease(clamp(m * 1.55 - (lag[i]! * 0.35 + clamp(Math.hypot(sb.xy[i2]! - 0.5, sb.xy[i2 + 1]! - 0.5) * 2.1) * 0.65) * 0.55)) : m;
+      let ax = ra.left + sa.xy[i2]! * ra.width;
+      let ay = ra.top + sa.xy[i2 + 1]! * ra.height;
+      let bx = rb.left + sb.xy[i2]! * rb.width;
+      let by = rb.top + sb.xy[i2 + 1]! * rb.height;
+      let swell = 1;
+      if (solidA && own < 1) {
+        const x = ax - midAx;
+        const y = ay - midAy;
+        const z = sa.z[i]! * ra.width * RELIEF;
+        const z1 = z * yc - x * ys;
+        const near = 1 + ((z1 * pc + y * ps) / ra.width) * 0.42;
+        // A slow wave runs outwards through the dots while the picture is awake.
+        const wave = life ? Math.sin(Math.hypot(x, y) * (26 / ra.width) - t * 3.1 + sa.z[i]! * 3) * life : 0;
+        ax = midAx + (x * yc + z * ys) * near * (1 + wave * 0.006);
+        ay = midAy + (y * pc - z1 * ps) * near * (1 + wave * 0.006);
+        swell = near * (1 + wave * 0.13);
+      }
+      if (solidB && own > 0) {
+        const x = bx - midBx;
+        const y = by - midBy;
+        const z = sb.z[i]! * rb.width * RELIEF;
+        const z1 = z * yc - x * ys;
+        const near = 1 + ((z1 * pc + y * ps) / rb.width) * 0.42;
+        bx = midBx + (x * yc + z * ys) * near;
+        by = midBy + (y * pc - z1 * ps) * near;
+        swell += (near - swell) * own;
+      }
+      let tx = ax + (bx - ax) * own;
+      let ty = ay + (by - ay) * own;
+      if (flying && own > 0 && own < 1) {
+        // On the way the dots wheel round the middle on many levels, some near the eye, some far behind.
+        const up = Math.sin(own * Math.PI);
+        const level = swirl[i2]!;
+        const a = up * whirl * (0.55 + lag[i]! * 0.7);
+        const wide = 1 + up * (0.3 + level * 0.42);
+        const cx = midAx + (midBx - midAx) * own;
+        const cy = midAy + (midBy - midAy) * own;
+        const c = Math.cos(a) * wide;
+        const s = Math.sin(a) * wide;
+        const x = tx - cx;
+        const y = ty - cy;
+        tx = cx + x * c - y * s + level * up * spread * 0.4;
+        ty = cy + x * s + y * c + swirl[i2 + 1]! * up * spread * 0.4;
+        swell *= 1 + up * level * 0.75;
+      }
 
       let x = pos[i3]!;
       let y = pos[i3 + 1]!;
@@ -416,7 +488,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
 
       const h = (heat[i] = heat[i]! * cool);
       const glow = h * (onText ? 1 : 0.4);
-      size[i] = Math.max(0, sa.size[i]! * dayA * (1 - own) + sb.size[i]! * dayB * own) * (1 + glow * 0.5) + (kind === "grid" && sa.size[i]! > 0 ? Math.min(1, glow * 2) * 3.4 : 0);
+      size[i] = Math.max(0, sa.size[i]! * dayA * (1 - own) + sb.size[i]! * dayB * own) * swell * (1 + glow * 0.5) + (kind === "grid" && sa.size[i]! > 0 ? Math.min(1, glow * 2) * 3.4 : 0);
       let r = sa.rgb[i3]! + (sb.rgb[i3]! - sa.rgb[i3]!) * own;
       let g = sa.rgb[i3 + 1]! + (sb.rgb[i3 + 1]! - sa.rgb[i3 + 1]!) * own;
       let b = sa.rgb[i3 + 2]! + (sb.rgb[i3 + 2]! - sa.rgb[i3 + 2]!) * own;
@@ -435,7 +507,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     aPos.needsUpdate = aCol.needsUpdate = aSize.needsUpdate = true;
     renderer.render(scene, camera);
     // Nothing left to move: stop drawing until something is touched or scrolled.
-    quiet = moving < 1.2 && place === goal && Number.isInteger(goal) ? quiet + 1 : 0;
+    quiet = moving < 1.2 && place === goal && Number.isInteger(goal) && !life && !lively ? quiet + 1 : 0;
     if (quiet < 14) raf = requestAnimationFrame(frame);
   }
 
@@ -476,7 +548,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   return {
     at(position) {
       goal = clamp(position, 0, stops.length - 1);
-      asked = performance.now();
+      stirred = asked = performance.now();
       wake();
     },
     point(x, y, on) {
@@ -487,6 +559,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       hand.x = x;
       hand.y = y;
       hand.on = on;
+      stirred = performance.now();
       wake();
     },
     measure,
