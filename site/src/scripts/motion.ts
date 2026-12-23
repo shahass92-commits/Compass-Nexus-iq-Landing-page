@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import type { Cloud, StopSpec } from "./cloud";
+import { dial, paintDial } from "./dial";
 import { initRing } from "./ring";
 
 gsap.registerPlugin(SplitText);
@@ -24,7 +25,7 @@ export function initMotion() {
     to: number;
   }
   const holds: Hold[] = [{ anchor: $("[data-hero]"), from: 0, to: 0 }];
-  const specs: StopSpec[] = [{ kind: "grid", box: () => $("[data-hero]") }];
+  const specs: StopSpec[] = [{ kind: "dial", box: () => $("[data-hero]"), plane: ring.plane }];
   $$("[data-stop]").forEach((el) => {
     const service = el.matches("[data-service]");
     const own = $("[data-picture]", el) ?? el;
@@ -155,7 +156,15 @@ export function initMotion() {
 
   /* ------------------------------------------------------------------- the dots */
   const plain = () => {
-    // No dots: the glass still needs its picture.
+    // No cloud: the dial is painted on a plain canvas, and the glass still needs its picture.
+    const paper = document.createElement("canvas");
+    paper.className = "paper";
+    paper.setAttribute("aria-hidden", "true");
+    $("[data-hero]").prepend(paper);
+    void document.fonts.ready.then(() => {
+      const dots = dial(innerWidth < 760);
+      ring.onTurn(() => paintDial(paper, ring.plane, dots));
+    });
     for (const t of tracks) $("[data-stage-picture]", t.el).append(Object.assign(new Image(480, 480), { alt: "" }));
     pictures.forEach((_v, t) => pictures.set(t, ""));
     update();
@@ -168,6 +177,7 @@ export function initMotion() {
       if (!c) return plain();
       cloud = c;
       root.classList.add("dots");
+      ring.onTurn(() => c.turn());
       measure();
       const put = (e: { clientX: number; clientY: number }) => c.point(e.clientX, e.clientY, true);
       const away = () => c.point(-9999, -9999, false);

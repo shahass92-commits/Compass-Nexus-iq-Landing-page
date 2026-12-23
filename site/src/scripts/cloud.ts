@@ -1,12 +1,13 @@
 /**
- * One cloud of dots for the whole page. It rests as a fine grid behind the
- * headline, gathers into a photographed object for each section and ends as the
+ * One cloud of dots for the whole page. It lies as a turning compass dial under
+ * the headline, gathers into a photographed object for each section and ends as the
  * company name. A pointer or finger pushes the dots aside; springs bring them back.
  *
  * The dots are moved here rather than in a shader because each one carries its
  * own speed: that is what gives the hole its soft, late-closing edge.
  */
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, OrthographicCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from "three";
+import { clearOf, dial, type Plane } from "./dial";
 
 /** A shape: for each dot a place (0–1 in its box), a relief, a colour and a size. */
 interface Shape {
@@ -17,12 +18,16 @@ interface Shape {
   size: Float32Array;
   /** Dots per unit of box width, so a dot keeps its look when the box is resized. */
   pitch: number;
+  /** How many dots it shows; the rest wait unseen. */
+  used: number;
 }
 export interface StopSpec {
-  kind: "grid" | "picture" | "text";
+  kind: "dial" | "picture" | "text";
   /** The box to draw in. It can differ between a wide and a narrow screen. */
   box: () => HTMLElement;
   src?: string;
+  /** Where the dial lies, for the first stop. */
+  plane?: Plane;
 }
 interface Stop extends StopSpec {
   el: HTMLElement;
@@ -30,6 +35,8 @@ interface Stop extends StopSpec {
   /** Where the box was when last drawn, and in which frame. */
   top: number;
   frame: number;
+  /** The last frame in which it was drawn as a dial. */
+  frame0: number;
 }
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -47,6 +54,8 @@ export interface Cloud {
   at(position: number): void;
   point(x: number, y: number, on: boolean): void;
   measure(): void;
+  /** The dial has moved. */
+  turn(): void;
   dispose(): void;
 }
 
@@ -67,6 +76,8 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   const heat = new Float32Array(COUNT);
   const lag = new Float32Array(COUNT);
   const swirl = new Float32Array(COUNT * 2);
+  /** Where each dot of the dial stood in the last frame. */
+  const was = new Float32Array(COUNT * 2);
   for (let i = 0; i < COUNT; i++) {
     lag[i] = noise(i, 1);
     const a = noise(i, 2) * Math.PI * 2;
@@ -112,7 +123,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   scene.add(points);
   const camera = new OrthographicCamera(0, 1, 0, 1, -1, 1);
 
-  const stops: Stop[] = specs.map((s) => ({ ...s, el: s.box(), shape: null, top: 0, frame: -9 }));
+  const stops: Stop[] = specs.map((s) => ({ ...s, el: s.box(), shape: null, top: 0, frame: -9, frame0: -9 }));
 
   /* ------------------------------------------------------------- the shapes */
   const pixels = (source: CanvasImageSource, w: number, h: number) => {
@@ -202,25 +213,18 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     return shape;
   }
 
-  /** The page's own paper: an even grid, thinner where the headline stands. */
-  function fromGrid(stop: Stop): Shape {
-    const w = stop.el.clientWidth;
-    const h = stop.el.clientHeight;
-    let step = small ? 15 : 17;
-    while ((w / step) * (h / step) > COUNT * 0.8) step += 1;
-    const nx = Math.ceil(w / step);
-    const ny = Math.ceil(h / step);
-    const shape = empty(nx);
-    const order = shuffle(nx * ny);
+  /** The dial, in its own flat measure; it is laid down afresh in every frame. */
+  function fromDial(): Shape {
+    const dots = dial(small);
+    const shape = empty(1);
+    shape.used = Math.min(COUNT, dots.length);
     for (let k = 0; k < COUNT; k++) {
-      const j = order[k % order.length]!;
-      const x = ((j % nx) + 0.5) / nx;
-      const y = (((j / nx) | 0) + 0.5) / ny;
-      shape.xy[k * 2] = x;
-      shape.xy[k * 2 + 1] = y;
-      const clear = clamp(Math.hypot((x - 0.5) * 1.9, (y - 0.5) * 2.3) - 0.35);
-      shape.size[k] = k < order.length ? ((1 + 1.1 * clear) / step) * (w / nx / step) ** -1 : 0;
-      shape.rgb.set([0.63, 0.69, 0.8], k * 3);
+      const [u, v, size, mark, rgb] = dots[k % dots.length]!;
+      shape.xy[k * 2] = u;
+      shape.xy[k * 2 + 1] = v;
+      shape.z[k] = mark;
+      shape.size[k] = k < dots.length ? size : 0;
+      shape.rgb.set(rgb, k * 3);
     }
     return shape;
   }
@@ -286,6 +290,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     rgb: new Float32Array(COUNT * 3),
     size: new Float32Array(COUNT),
     pitch,
+    used: COUNT,
   });
   const shuffle = (n: number) => {
     const a = Array.from({ length: Math.min(n, COUNT) }, (_, i) => i);
@@ -326,7 +331,6 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     for (const s of stops) {
       s.el = s.box();
       if (s.shape && s.kind === "text") s.shape = fromText(s);
-      if (s.shape && s.kind === "grid") s.shape = fromGrid(s);
     }
     wake();
   }
@@ -372,6 +376,15 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     const reach = (onText ? 0.115 : 0.085) * Math.min(1500, Math.max(W, 760)) * (small ? 0.8 : 1);
     const hx = hand.x;
     const hy = hand.y;
+    // Only the first stop is a dial, so it can only be the one being left.
+    const plane = A.kind === "dial" && m < 1 ? A.plane! : null;
+    const turnC = plane ? Math.cos(plane.spin) : 1;
+    const turnS = plane ? Math.sin(plane.spin) : 0;
+    const unit = plane ? clamp(plane.rx / 560, 0.78, 1.3) : 1;
+    const joined = A.frame0 === count - 1;
+    if (plane) A.frame0 = count;
+    const N = plane && m === 0 ? sa.used : COUNT;
+    geometry.setDrawRange(0, N);
     const speed = Math.min(1, Math.hypot(hx - hand.px, hy - hand.py) / 26);
     hand.px = hx;
     hand.py = hy;
@@ -393,10 +406,13 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     const ys = Math.sin(yaw);
     const pc = Math.cos(pitch);
     const ps = Math.sin(pitch);
-    const midAx = ra.left + ra.width / 2;
-    const midAy = ra.top + ra.height / 2;
+    const midAx = ra.left + (plane ? plane.cx : ra.width / 2);
+    const midAy = ra.top + (plane ? plane.cy : ra.height / 2);
     const midBx = rb.left + rb.width / 2;
     const midBy = rb.top + rb.height / 2;
+    // A box that the layout has just hidden has no width; dividing by it would lose the dots for good.
+    const wideA = ra.width || 1;
+    const wideB = rb.width || 1;
     const flying = m > 0 && m < 1;
     const whirl = solidA && solidB ? 1.9 : 1.1;
     const spread = Math.min(W, H) * 0.34;
@@ -404,13 +420,35 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     const cool = Math.exp(-dt * 3.4);
     let moving = 0;
 
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < N; i++) {
       const i2 = i * 2;
       const i3 = i * 3;
       // The next picture opens from its heart outwards, like the flower.
       const own = flying ? ease(clamp(m * 1.55 - (lag[i]! * 0.35 + clamp(Math.hypot(sb.xy[i2]! - 0.5, sb.xy[i2 + 1]! - 0.5) * 2.1) * 0.65) * 0.55)) : m;
-      let ax = ra.left + sa.xy[i2]! * ra.width;
-      let ay = ra.top + sa.xy[i2 + 1]! * ra.height;
+      let ax: number;
+      let ay: number;
+      let inkA = sa.size[i]!;
+      let far = 0;
+      let lit = 0;
+      if (plane) {
+        const u = sa.xy[i2]!;
+        const v = sa.xy[i2 + 1]!;
+        const X = u * turnC - v * turnS;
+        const Y = u * turnS + v * turnC;
+        const d = 1 / Math.max(0.28, 1 - plane.q * Y);
+        const sx = plane.cx + X * plane.rx * d;
+        const sy = plane.cy + Y * plane.ry * d;
+        inkA *= d * unit * clearOf(plane, sx, sy) * clamp((ra.height - sy) / 70) * (plane.q * Y > 0.7 ? 0 : 1);
+        far = clamp(-Y) * 0.45;
+        // The scale lights up where it passes the front, like the heading on an instrument.
+        if (Y > 0 && sa.z[i]! > 0) lit = clamp(1 - Math.abs(X) / Y / 0.3);
+        ax = ra.left + sx;
+        ay = ra.top + sy;
+      } else {
+        ax = ra.left + sa.xy[i2]! * ra.width;
+        ay = ra.top + sa.xy[i2 + 1]! * ra.height;
+        inkA *= dayA;
+      }
       let bx = rb.left + sb.xy[i2]! * rb.width;
       let by = rb.top + sb.xy[i2 + 1]! * rb.height;
       let swell = 1;
@@ -419,9 +457,9 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         const y = ay - midAy;
         const z = sa.z[i]! * ra.width * RELIEF;
         const z1 = z * yc - x * ys;
-        const near = 1 + ((z1 * pc + y * ps) / ra.width) * 0.42;
+        const near = 1 + ((z1 * pc + y * ps) / wideA) * 0.42;
         // A slow wave runs outwards through the dots while the picture is awake.
-        const wave = life ? Math.sin(Math.hypot(x, y) * (26 / ra.width) - t * 3.1 + sa.z[i]! * 3) * life : 0;
+        const wave = life ? Math.sin(Math.hypot(x, y) * (26 / wideA) - t * 3.1 + sa.z[i]! * 3) * life : 0;
         ax = midAx + (x * yc + z * ys) * near * (1 + wave * 0.006);
         ay = midAy + (y * pc - z1 * ps) * near * (1 + wave * 0.006);
         swell = near * (1 + wave * 0.13);
@@ -431,7 +469,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         const y = by - midBy;
         const z = sb.z[i]! * rb.width * RELIEF;
         const z1 = z * yc - x * ys;
-        const near = 1 + ((z1 * pc + y * ps) / rb.width) * 0.42;
+        const near = 1 + ((z1 * pc + y * ps) / wideB) * 0.42;
         bx = midBx + (x * yc + z * ys) * near;
         by = midBy + (y * pc - z1 * ps) * near;
         swell += (near - swell) * own;
@@ -457,7 +495,15 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
 
       let x = pos[i3]!;
       let y = pos[i3 + 1]!;
-      y += rideA + (rideB - rideA) * own;
+      if (plane) {
+        // Turning carries the dots along; only what a hand does to them is sprung.
+        if (joined) {
+          x += (ax - was[i2]!) * (1 - own);
+          y += (ay - was[i2 + 1]!) * (1 - own) + rideB * own;
+        }
+        was[i2] = ax;
+        was[i2 + 1] = ay;
+      } else y += rideA + (rideB - rideA) * own;
       const k = 46 + lag[i]! * 64;
       let fx = (tx - x) * k;
       let fy = (ty - y) * k;
@@ -488,10 +534,18 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
 
       const h = (heat[i] = heat[i]! * cool);
       const glow = h * (onText ? 1 : 0.4);
-      size[i] = Math.max(0, sa.size[i]! * dayA * (1 - own) + sb.size[i]! * dayB * own) * swell * (1 + glow * 0.5) + (kind === "grid" && sa.size[i]! > 0 ? Math.min(1, glow * 2) * 3.4 : 0);
-      let r = sa.rgb[i3]! + (sb.rgb[i3]! - sa.rgb[i3]!) * own;
-      let g = sa.rgb[i3 + 1]! + (sb.rgb[i3 + 1]! - sa.rgb[i3 + 1]!) * own;
-      let b = sa.rgb[i3 + 2]! + (sb.rgb[i3 + 2]! - sa.rgb[i3 + 2]!) * own;
+      size[i] = Math.max(0, inkA * (1 + lit * 0.3) * (1 - own) + sb.size[i]! * dayB * own) * swell * (1 + glow * 0.5) + (kind === "dial" && inkA > 0.4 ? Math.min(1, glow * 2) * 3 : 0);
+      let r = sa.rgb[i3]!;
+      let g = sa.rgb[i3 + 1]!;
+      let b = sa.rgb[i3 + 2]!;
+      if (plane) {
+        r += (0.04 - r) * lit + (1 - r) * far;
+        g += (0.36 - g) * lit + (1 - g) * far;
+        b += (1 - b) * Math.max(lit, far);
+      }
+      r += (sb.rgb[i3]! - r) * own;
+      g += (sb.rgb[i3 + 1]! - g) * own;
+      b += (sb.rgb[i3 + 2]! - b) * own;
       if (glow > 0.02) {
         // The hue turns with the place on the page, so a stroke leaves a rainbow behind it.
         const a = (x + y * 0.6) * 0.011;
@@ -514,7 +568,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   /* ------------------------------------------------------------------ start */
   await document.fonts.ready;
   const fill = async (s: Stop) => {
-    s.shape = s.kind === "text" ? fromText(s) : s.kind === "grid" ? fromGrid(s) : await fromPicture(s.src!);
+    s.shape = s.kind === "text" ? fromText(s) : s.kind === "dial" ? fromDial() : await fromPicture(s.src!);
   };
   try {
     await fill(stops[0]!);
@@ -524,7 +578,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     return null;
   }
   measure();
-  // Begin gathered in the middle, so arriving lays the grid out over the page.
+  // Begin gathered in the middle, so arriving opens the dial out over the page.
   for (let i = 0; i < COUNT; i++) {
     pos[i * 3] = W * (0.5 + swirl[i * 2]! * 0.2);
     pos[i * 3 + 1] = H * (0.5 + swirl[i * 2 + 1]! * 0.2);
@@ -563,6 +617,9 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       wake();
     },
     measure,
+    turn() {
+      if (place < 1 || goal < 1) wake();
+    },
     dispose() {
       gone = true;
       cancelAnimationFrame(raf);

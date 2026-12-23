@@ -36,9 +36,11 @@ those two by hand: the next build replaces them.
 
 How it moves:
 
-- `scripts/ring.ts`: the ring of cards around the headline. It drifts, can be dragged and has a pause button.
-- `scripts/cloud.ts`: one cloud of dots (three.js) for the whole page. It starts as the grid behind the
-  headline, becomes a picture for each section and ends as the company name. A pointer or finger pushes it aside.
+- `scripts/dial.ts`: the compass the hero stands on: its scale, its letters and its perspective.
+- `scripts/ring.ts`: the eight glass cards around the rim of that compass, one per service. They turn with it,
+  can be dragged and have a pause button.
+- `scripts/cloud.ts`: one cloud of dots (three.js) for the whole page. It starts as the compass in the hero,
+  becomes a picture for each section and ends as the company name. A pointer or finger pushes it aside.
 - `scripts/motion.ts`: decides which picture the dots draw, and moves the drifting lines with the scroll.
 
 With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still.

@@ -1,65 +1,129 @@
 import gsap from "gsap";
+import { FRONT, type Plane } from "./dial";
 /**
- * Cards on a wide, tilted ring around the headline: large and named in front,
- * small and pale behind. It drifts slowly, can be dragged, brings a focused
+ * Eight sheets of glass around the rim of the compass: large in front,
+ * small and pale behind. The dial drifts slowly, can be dragged, brings a focused
  * card to the front, and can be stopped with the button beside it.
  */
 export function initRing(still: boolean) {
   const hero = document.querySelector<HTMLElement>("[data-hero]")!;
   const ring = hero.querySelector<HTMLElement>("[data-ring]")!;
   const tiles = [...ring.querySelectorAll<HTMLElement>("[data-tile]")];
+  const sheets = tiles.map((t) => t.querySelector<HTMLElement>("i")!);
   const copy = hero.querySelector<HTMLElement>(".hero-copy")!;
+  const title = copy.querySelector("h1")!;
   const pause = hero.querySelector<HTMLButtonElement>("[data-pause]")!;
-  const FRONT = Math.PI / 2;
   const step = (Math.PI * 2) / tiles.length;
-  const s = { spin: still ? 0.16 : 0.9, open: still ? 1 : 0.25, show: still ? 1 : 0 };
+  const s = { spin: still ? 0 : -0.42, open: still ? 1 : 0.3, show: still ? 1 : 0 };
+  const plane: Plane = { cx: 0, cy: 0, rx: 1, ry: 1, q: 0.38, spin: 0, copy: { x: 0, y: 0, w: 1, h: 1 } };
+  const lean = { x: 0, y: 0, toX: 0, toY: 0 };
   let W = 1;
   let H = 1;
-  let rise = 1;
+  let rx = 1;
+  let ry = 1;
+  let cy = 1;
   let speed = still ? 0 : 1;
   let throwing = 0;
   let halted = still;
   let hover = false;
   let seen = true;
   let nearest = -1;
+  let drawn = "";
+  let turned = () => {};
 
   const size = () => {
+    const { q } = plane;
     W = hero.clientWidth;
     const narrow = W < 760;
-    const view = Math.max(600, innerHeight);
-    const tile = Math.round(narrow ? Math.min(W * 0.27, view * 0.15, 124) : Math.min(W * 0.115, view * 0.175, 176));
+    const words = copy.offsetHeight;
+    // The layout height: unlike innerHeight it stays the same when a phone hides its address bar.
+    const view = document.documentElement.clientHeight;
+    const gap = narrow ? 24 : Math.min(34, view * 0.036);
+    const foot = narrow ? 24 : 28;
+    // From the top: the bar, the furthest card, the words, the nearest card. The cards take what the words leave;
+    // where that is too little, the section grows past the screen.
+    const left = (view - 82 - gap * 2 - words - foot) / 1.98;
+    const tile = Math.round(narrow ? Math.min(W * 0.31, 136, Math.max(96, left)) : Math.min(W * 0.125, 212, Math.max(112, left)));
     ring.style.setProperty("--tile", `${tile}px`);
-    // The front card, with its name above it, has to pass below the words. On a short screen the section grows instead.
-    const clear = copy.offsetHeight / 2 + tile * 0.6 + 34;
-    hero.style.minHeight = `max(100svh, ${Math.round(2 * (clear + tile * 0.62))}px)`;
+    const front = tile * 1.25;
+    const back = (front * (1 - q)) / (1 + q);
+    const pop = tile * 0.1;
+    const top = 82 + pop / 2;
+    hero.style.minHeight = `max(100svh, ${Math.round(top + back + gap + words + gap + pop + front + foot)}px)`;
     H = hero.clientHeight;
-    rise = Math.max(clear, H * (narrow ? 0.385 : 0.355));
+    rx = narrow ? W * 0.64 : Math.min(W * 0.4, 860);
+    const reach = 1 / (1 + q) + 1 / (1 - q);
+    const room = H - foot - front / 2 - (top + back / 2);
+    ry = Math.min(room / reach, rx * (narrow ? 1.2 : 0.8));
+    const first = top + back / 2 + (room - ry * reach) / 2;
+    cy = first + ry / (1 + q);
+    const last = first + ry * reach;
+    // A little closer to the far cards than to the near one, which passes the wide row of buttons.
+    const middle = (first + back / 2 + last - front / 2 - pop) / 2 - (narrow ? 7 : 0);
+    copy.style.top = `${Math.round(middle - H / 2)}px`;
+    // Widen the dial until no card crosses a line of text on its way round.
+    const lines = textLines();
+    for (let a = -84; a <= 84; a += 3) {
+      const near = Math.sin((a * Math.PI) / 180);
+      const side = Math.cos((a * Math.PI) / 180) / (1 - q * near);
+      const k = (1 - q) / (1 - q * near);
+      const y = cy + (near * ry) / (1 - q * near) - middle;
+      for (const [half, from, to] of lines)
+        if (y + (front / 2) * k > from && y - (front / 2 + pop) * k < to) rx = Math.max(rx, (half + 8 + (tile / 2) * k) / side);
+    }
+    rx = Math.min(rx, W * (narrow ? 0.92 : 0.47));
+    const line = document.createRange();
+    line.selectNodeContents(title);
+    plane.copy = { x: W / 2, y: middle, w: line.getBoundingClientRect().width / 2 + (narrow ? 14 : 44), h: words / 2 + (narrow ? 10 : 22) };
+    drawn = "";
     draw();
   };
-  const draw = () => {
-    const narrow = W < 760;
-    const past = Math.min(1, Math.max(0, scrollY / H));
-    const rx = (narrow ? W * 0.66 : Math.min(W * 0.43, 780)) * s.open * (1 + past * 0.35);
-    const ry = rise * s.open * (1 + past * 0.2);
-    tiles.forEach((t, i) => {
-      const a = FRONT + i * step + s.spin + past * 0.9;
-      const up = Math.sin(a);
-      const near = (up + 1) / 2;
-      // Squarer than a true ellipse, so that cards turn the corner before they reach the words.
-      const y = Math.sign(up) * Math.abs(up) ** (narrow ? 0.55 : 0.78) * ry + H * 0.02;
-      const k = 0.44 + 0.68 * near ** 1.25;
-      t.style.transform = `translate(-50%,-50%) translate3d(${(Math.cos(a) * rx).toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(3)})`;
-      t.style.opacity = (s.show * (0.32 + 0.68 * near ** 0.7) * (1 - past * 0.6)).toFixed(3);
-      t.style.zIndex = String(Math.round(near * 20));
-      t.toggleAttribute("data-near", near > (narrow ? 0.93 : 0.72));
+  /** Half the width, the top and the bottom of each line in the words, seen from their middle. */
+  const textLines = () => {
+    const all = copy.getBoundingClientRect();
+    const found = new Map<number, [number, number, number]>();
+    copy.querySelectorAll("h1, .lead").forEach((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      for (const b of r.getClientRects()) {
+        const half = Math.max(b.right - all.left - all.width / 2, all.left + all.width / 2 - b.left);
+        const key = Math.round(b.top / 6);
+        const top = b.top - all.top - all.height / 2;
+        if (half > (found.get(key)?.[0] ?? 0)) found.set(key, [half, top + b.height * 0.12, top + b.height * 0.92]);
+      }
     });
+    return [...found.values()];
+  };
+  const draw = () => {
+    const past = still ? 0 : Math.min(1, Math.max(0, scrollY / H));
+    const now = `${s.spin.toFixed(5)} ${s.open.toFixed(4)} ${s.show.toFixed(3)} ${past.toFixed(4)} ${lean.x.toFixed(3)} ${lean.y.toFixed(3)}`;
+    if (now === drawn) return;
+    drawn = now;
+    plane.spin = s.spin + past * 0.9;
+    plane.cx = W / 2 - lean.x * 14;
+    plane.cy = cy - lean.y * 6;
+    plane.rx = rx * s.open * (1 + past * 0.35);
+    plane.ry = ry * s.open * (1 + past * 0.2) * (1 + lean.y * 0.035);
+    tiles.forEach((t, i) => {
+      const a = FRONT + i * step + plane.spin;
+      const near = Math.sin(a);
+      const d = 1 / (1 - plane.q * near);
+      const x = plane.cx + Math.cos(a) * plane.rx * d;
+      const y = plane.cy + near * plane.ry * d;
+      t.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(d * (1 - plane.q)).toFixed(4)})`;
+      t.style.opacity = (s.show * (0.5 + 0.5 * Math.min(1, (near + 1) * 0.8)) * (1 - past * 0.6)).toFixed(3);
+      t.style.zIndex = String(Math.round((near + 1) * 20));
+      t.toggleAttribute("data-far", near < -0.35);
+      // Each sheet stands square to the rim, so it shows its edge at the sides and its face in front.
+      sheets[i]!.style.transform = `rotateX(${(-4 - lean.y * 5).toFixed(2)}deg) rotateY(${(Math.cos(a) * 27 + lean.x * 6).toFixed(2)}deg)`;
+    });
+    turned();
   };
   new ResizeObserver(size).observe(hero);
+  addEventListener("resize", size);
   size();
-  if (still) {
-    pause.hidden = true;
-    addEventListener("scroll", () => seen && draw(), { passive: true });
-  }
+  void document.fonts.ready.then(size);
+  if (still) pause.hidden = true;
   new IntersectionObserver(([e]) => (seen = e!.isIntersecting)).observe(hero);
 
   gsap.ticker.add((_t, ms) => {
@@ -67,10 +131,20 @@ export function initRing(still: boolean) {
     const dt = Math.min(ms, 50) / 1000;
     const want = halted || hover || nearest >= 0 ? 0 : 1;
     speed += (want - speed) * Math.min(1, dt * 4);
-    s.spin += (speed * 0.075 + throwing) * dt;
+    if (speed < 0.002) speed = 0;
+    s.spin += (speed * 0.085 + throwing) * dt;
     throwing *= Math.exp(-dt * 2.6);
+    if (Math.abs(throwing) < 0.002) throwing = 0;
+    lean.x += (lean.toX - lean.x) * Math.min(1, dt * 5);
+    lean.y += (lean.toY - lean.y) * Math.min(1, dt * 5);
     draw();
   });
+  hero.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    lean.toX = (e.clientX / innerWidth) * 2 - 1;
+    lean.toY = (e.clientY / innerHeight) * 2 - 1;
+  });
+  hero.addEventListener("pointerleave", () => (lean.toX = lean.toY = 0));
 
   /* A focused card comes to the front, by the shorter way round. */
   tiles.forEach((t, i) => {
@@ -123,5 +197,13 @@ export function initRing(still: boolean) {
     pause.setAttribute("aria-pressed", String(halted));
   });
 
-  return { state: s, draw };
+  return {
+    state: s,
+    plane,
+    /** Called whenever the dial has moved. */
+    onTurn(f: () => void) {
+      turned = f;
+      f();
+    },
+  };
 }
