@@ -46,7 +46,8 @@ export function initMotion() {
     holds.push({ anchor: el, from: 0, to: 0 });
   });
   let cloud: Cloud | null = null;
-  let flat = false;
+  /** Whether the glass shows the pictures themselves: until the dots are there, and where they cannot be. */
+  let flat = true;
 
   /* ------------------------------------------------------------ drifting lines */
   interface Line {
@@ -199,7 +200,6 @@ export function initMotion() {
   /* ------------------------------------------------------------------- the dots */
   const plain = () => {
     // No cloud: the dial is painted on a plain canvas, and the glass still needs its picture.
-    flat = true;
     const paper = document.createElement("canvas");
     paper.className = "paper";
     paper.setAttribute("aria-hidden", "true");
@@ -218,6 +218,7 @@ export function initMotion() {
     .then((c) => {
       if (!c) return plain();
       cloud = c;
+      flat = false;
       root.classList.add("dots");
       ring.onTurn(() => c.turn());
       measure();
@@ -306,6 +307,11 @@ function initTabs(still: boolean) {
 
 /** The one arranged moment: the headline comes into focus as the ring opens around it. */
 function arrive(ring: ReturnType<typeof initRing>) {
+  // The headline is already being read: leave it alone.
+  if ("lit" in root.dataset) {
+    Object.assign(ring.state, { open: 1, show: 1 });
+    return;
+  }
   void document.fonts.ready.then(() => {
     root.dataset.lit = "";
     const split = SplitText.create("[data-title]", { type: "words" });
