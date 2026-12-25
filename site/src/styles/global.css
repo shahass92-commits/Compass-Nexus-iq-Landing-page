@@ -519,7 +519,8 @@ h1 {
 .pause {
   position: absolute;
   z-index: 4;
-  right: var(--gutter);
+  /* Not on the right: the host lays its badge there. */
+  left: var(--gutter);
   bottom: 22px;
 }
 .pause svg {
