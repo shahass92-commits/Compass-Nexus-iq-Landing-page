@@ -239,7 +239,7 @@ export const site = {
   title: "Compass Nexus iQ | AI & Digital Engineering",
   description:
     "Engineering the next dimension of intelligence. From autonomous AI agents to immersive digital experiences, we design, build and deploy intelligent technology.",
-  email: "access@compassnexusiq.com",
+  email: "navigation@compassnai.com",
   place: "Technopark, Thiruvananthapuram, Kerala",
   /** The travel page, which was the home page before this one. */
   travel: { name: "Travel & Mobility", href: "mobility/" },
