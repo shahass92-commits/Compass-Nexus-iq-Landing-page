@@ -4,9 +4,10 @@ import Launch from "./Launch.astro";
 import Lines from "./Lines.astro";
 import Picture from "./Picture.astro";
 /**
- * Services beside a sheet of glass. On wide screens the glass stays while the
- * words pass, and the dots inside it turn into the next picture; on narrow
- * ones every service brings its own.
+ * All services on one sheet of glass. The glass stays where it is while the
+ * words pass beside it, or below it on a phone; the dots inside it turn into
+ * the next picture and its name is written letter by letter. Without scripts
+ * every service brings a sheet of its own.
  */
 interface Props {
   services: Service[];
@@ -16,7 +17,10 @@ const { services } = Astro.props;
 
 <div class="track" data-track>
   <div class="stage back" style={`--tint:${services[0]!.tint}`} data-stage aria-hidden="true">
-    <div class="frame"><i class="aura"></i></div>
+    <div class="frame">
+      <i class="aura"></i>
+      <p class="word" data-word><span>{services[0]!.short}</span></p>
+    </div>
     <figure class="picture" data-stage-picture data-q></figure>
   </div>
   <div class="stage front" aria-hidden="true"><div class="rim"></div></div>
@@ -24,7 +28,7 @@ const { services } = Astro.props;
     {
       services.map((s) => (
         <>
-        <article class="service" id={s.id} style={`--tint:${s.tint}`} data-service data-stop="picture">
+        <article class="service" id={s.id} style={`--tint:${s.tint}`} data-name={s.short} data-service data-stop="picture">
           <div class="frame own">
             <i class="aura" />
             <Picture name={s.picture} />

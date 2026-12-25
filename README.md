@@ -46,7 +46,9 @@ How it moves:
   and when its section is reached.
 - `scripts/launch.ts`: the rocket after the Design section. It leaves in fire and smoke and is built again from the
   ground up. A click or a tap sends it off once more.
-- `scripts/motion.ts`: decides which picture the dots draw, and moves the drifting lines with the scroll.
+- `scripts/motion.ts`: decides which picture the dots draw, and moves the drifting lines with the scroll. All services
+  share one sheet of glass that stays in place: it stands beside the words, or above them on a phone, and the name of
+  the service is written on it letter by letter.
 
 With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still.
 

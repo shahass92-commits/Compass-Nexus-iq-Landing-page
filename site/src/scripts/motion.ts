@@ -12,7 +12,8 @@ const $ = <T extends HTMLElement>(q: string, from: ParentNode = document) => fro
 const $$ = <T extends HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T>(q)];
 const clamp = gsap.utils.clamp(0, 1);
 const root = document.documentElement;
-const wide = matchMedia("(min-width: 1000px) and (min-aspect-ratio: 6/5)");
+/** The words stand beside the glass; otherwise they pass below it. */
+const wide = matchMedia("(min-width: 700px) and (min-aspect-ratio: 6/5)");
 
 export function initMotion() {
   const still = root.classList.contains("still");
@@ -37,7 +38,7 @@ export function initMotion() {
     const flies = el.matches("[data-launch]");
     specs.push({
       kind: el.dataset.stop as StopSpec["kind"],
-      box: () => (service && wide.matches ? stageOf(el) : own),
+      box: () => (service ? stageOf(el) : own),
       src: flies ? src!.replace("rocket", "rocket-pad") : src,
       launch: flies ? { ...(places["rocket-ship"] as unknown as Site), ship: src!.replace("rocket", "rocket-ship") } : undefined,
       sign: own.querySelector(".sign") ? (places.agent as unknown as Place) : undefined,
@@ -57,17 +58,31 @@ export function initMotion() {
   }
   let lines: Line[] = [];
 
+  const heads = still ? [] : $$(".service .head, .agents .head");
+  for (const h of heads) {
+    let i = 0;
+    for (const line of $$("[data-line]", h))
+      line.replaceChildren(...[...line.textContent!].map((c) => Object.assign(document.createElement("span"), { className: "c", textContent: c, style: `--i:${i++}` })));
+  }
+
   let vh = innerHeight;
+  /** Where the glass ends when it stands above the words; 0 when it stands beside them. */
+  let lid = 0;
   const measure = () => {
     vh = innerHeight;
     const end = root.scrollHeight - vh;
+    lid = wide.matches ? 0 : tracks[0]!.stage.offsetHeight;
     holds.forEach((h, i) => {
-      const box = !wide.matches && h.anchor.matches("[data-service]") ? $("[data-picture]", h.anchor) : h.anchor;
-      const r = box.getBoundingClientRect();
+      const r = h.anchor.getBoundingClientRect();
       const top = r.top + scrollY;
       const slack = Math.min(r.height, vh) / 2 - vh / 2;
       h.from = Math.min(end, top + slack - vh * 0.16);
       h.to = Math.min(end, top + r.height - vh - slack + vh * 0.16);
+      if (lid && h.anchor.matches("[data-service]")) {
+        // Below the glass: a picture has formed when its heading is half-way up the free space, and goes when its last line is.
+        h.from = Math.min(end, top - lid - (vh - lid) * 0.42);
+        h.to = Math.min(end, top + r.height - lid - (vh - lid) * 0.95);
+      }
       if (!i) h.from = 0;
       // Leave room to travel: a picture never starts before the last one ended.
       else if (h.from < holds[i - 1]!.to + vh * 0.12) {
@@ -92,6 +107,11 @@ export function initMotion() {
         });
     cloud?.measure();
     update();
+    for (const box of $$("[data-word]")) {
+      const name = $$(":scope > span", box).at(-1);
+      const stop = box.querySelector("i");
+      if (name && stop && !gsap.isTweening(stop)) gsap.set(stop, { x: name.offsetWidth });
+    }
   };
 
   /* -------------------------------------------------------- one pass per scroll */
@@ -103,12 +123,16 @@ export function initMotion() {
 
   function update() {
     const y = scrollY;
-    if (cloud) {
-      let i = holds.length - 1;
-      while (i > 0 && y < holds[i]!.from) i--;
-      const a = holds[i]!;
-      const b = holds[i + 1];
-      cloud.at(b && y > a.to ? i + clamp((y - a.to) / Math.max(1, b.from - a.to)) : i);
+    let i = holds.length - 1;
+    while (i > 0 && y < holds[i]!.from) i--;
+    const b = holds[i + 1];
+    const place = b && y > holds[i]!.to ? i + clamp((y - holds[i]!.to) / Math.max(1, b.from - holds[i]!.to)) : i;
+    cloud?.at(place);
+    const nearest = holds[Math.round(place)]!.anchor;
+    for (const h of heads) {
+      const top = h.getBoundingClientRect().top;
+      if (top < vh * 0.88) h.classList.add("wrote");
+      else if (top > vh) h.classList.remove("wrote");
     }
     for (const l of lines) {
       const n = (l.y - y) / vh;
@@ -121,9 +145,17 @@ export function initMotion() {
       l.el.style.filter = near < 1 ? `blur(${((1 - near) * 11).toFixed(1)}px)` : "none";
     }
     for (const t of tracks) {
-      const now = t.list.reduce((best, s) => (s.getBoundingClientRect().top < vh * 0.5 ? s : best), t.list[0]!);
+      // The words, the light and the name in the glass follow the dots.
+      const now = t.list.includes(nearest) ? nearest : t.list.reduce((best, s) => (s.getBoundingClientRect().top < vh * 0.5 ? s : best), t.list[0]!);
+      if (lid)
+        for (const s of t.list) {
+          const r = s.getBoundingClientRect();
+          if (r.top < vh && r.bottom > 0) s.style.setProperty("--cut", `${Math.max(-60, lid - r.top).toFixed(1)}px`);
+        }
       if (pictures.get(t) !== now.id) {
+        const back = t.list.indexOf(now) < t.list.findIndex((s) => s.id === pictures.get(t));
         pictures.set(t, now.id);
+        write($("[data-word]", t.stage), now.dataset.name!, back, still);
         t.stage.style.setProperty("--tint", now.style.getPropertyValue("--tint"));
         // Without the dots the glass shows the picture itself; the copy needs ids of its own.
         if (flat) $("[data-stage-picture]", t.el).innerHTML = $("[data-picture]", now).innerHTML.replace(/\b(light|bar)-agent/g, "$1-stage");
@@ -201,6 +233,35 @@ export function initMotion() {
       addEventListener("touchcancel", away, { passive: true });
     })
     .catch(plain);
+}
+
+/** Write a name on the glass, letter by letter, while the last one lifts off. The full stop is a dot that hops along. */
+function write(box: HTMLElement, name: string, back: boolean, still: boolean) {
+  const old = $$(":scope > span", box);
+  if (old.at(-1)?.dataset.name === name) return;
+  const next = document.createElement("span");
+  next.dataset.name = name;
+  next.append(...[...name].map((c) => Object.assign(document.createElement("b"), { textContent: c === " " ? "\u00a0" : c })));
+  box.append(next);
+  const stop = box.querySelector("i") ?? box.appendChild(document.createElement("i"));
+  const x = next.offsetWidth;
+  if (still || !old.length || !old.at(-1)!.dataset.name) {
+    old.forEach((o) => o.remove());
+    gsap.set(stop, { x });
+    return;
+  }
+  const way = back ? -1 : 1;
+  for (const o of old) {
+    gsap.killTweensOf(o.children);
+    gsap.to(o.children, { yPercent: -70 * way, opacity: 0, filter: "blur(9px)", duration: 0.32, stagger: 0.018, ease: "power2.in", onComplete: () => o.remove() });
+  }
+  gsap.fromTo(
+    next.children,
+    { yPercent: 85 * way, rotationX: -70 * way, opacity: 0, filter: "blur(10px)" },
+    { yPercent: 0, rotationX: 0, opacity: 1, filter: "blur(0px)", duration: 0.75, stagger: 0.06, delay: 0.16, ease: "power3.out" },
+  );
+  gsap.to(stop, { x, duration: 0.5 + name.length * 0.06, delay: 0.12, ease: "power2.inOut", overwrite: true });
+  gsap.fromTo(stop, { y: 0 }, { keyframes: { y: [0, -16, 0, -6, 0] }, duration: 0.6, delay: 0.3 + name.length * 0.06, ease: "power1.inOut" });
 }
 
 /** Move the polished thumb of a glass switch under the chosen item. */

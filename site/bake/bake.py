@@ -48,7 +48,7 @@ def develop(folder, name):
         ground = Image.new("RGBA", im.size, tone + (0,)); ground.putalpha(mask); ground.alpha_composite(im); im = ground
     im = im.convert("RGBa").resize((640, 640), Image.LANCZOS).convert("RGBA").filter(ImageFilter.UnsharpMask(0.8, 40, 0))
     im.save(f"{OUT}/{name}.webp", quality=79, method=6, alpha_quality=85)
-    if name not in ("agent-card", "rocket"): relief(f"{folder}/{name}-depth.png", 0.5 if name == "desk" else 1).save(f"{OUT}/{name}-depth.webp", quality=82, method=6)
+    if name not in ("agent-card", "rocket"): relief(f"{folder}/{name}-depth.png", 0.22 if name == "desk" else 1).save(f"{OUT}/{name}-depth.webp", quality=82, method=6)
     print(name, os.path.getsize(f"{OUT}/{name}.webp") // 1024, "KB")
 
 if __name__ == "__main__":

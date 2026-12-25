@@ -7,7 +7,6 @@ import Track from "../components/Track.astro";
 import Agents from "../components/Agents.astro";
 import Contact from "../components/Contact.astro";
 import { services } from "../data/services";
-const [agents, ...rest] = services;
 ---
 
 <Base>
@@ -17,16 +16,13 @@ const [agents, ...rest] = services;
     <Hero />
     <Letters />
     <section class="services" id="services" aria-label="Services">
-      <Track services={[agents!]} />
-    </section>
-    <Agents />
-    <section class="services" aria-label="More services">
-      <Track services={rest} />
+      <Track services={services} />
       <nav class="switch dock" aria-label="Services" data-switch>
         <b aria-hidden="true"></b>
         {services.map((s) => <a href={`#${s.id}`}>{s.short}</a>)}
       </nav>
     </section>
+    <Agents />
     <Contact />
   </main>
   <script>
