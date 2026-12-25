@@ -1132,7 +1132,9 @@ html:not(.js) .bench .switch {
     position: relative;
     z-index: 2;
     min-height: calc((100svh - 76px - var(--glass)) * 1.15);
-    padding: 30px 0 20svh;
+    /* Out to the edge of the screen: the mask would cut the shadows of what is inside. */
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 30px var(--gutter) 20svh;
     scroll-margin-top: calc(84px + var(--glass));
     mask: linear-gradient(transparent var(--cut, -60px), #000 calc(var(--cut, -60px) + 34px));
   }
