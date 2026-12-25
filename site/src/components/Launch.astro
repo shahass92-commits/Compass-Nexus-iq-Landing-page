@@ -1,0 +1,15 @@
+---
+import Lines from "./Lines.astro";
+import Picture from "./Picture.astro";
+/** Launch day, between the design of a thing and the running of it. The dots fly the rocket (scripts/launch.ts). */
+---
+
+<article class="service" id="launch" style="--tint:#ff9a5c" data-service data-stop="picture" data-launch data-part-of="design">
+  <div class="frame own">
+    <i class="aura"></i>
+    <Picture name="rocket" />
+  </div>
+  <h2 class="head"><Lines lines={["From first sketch", "to launch day"]} indent={[0, 0.62]} /></h2>
+  <p class="lead">We design, build and deploy. When it is ready, we launch it with you.</p>
+  <p class="row"><a class="btn btn-blue" href="#contact"><span>Start a project</span></a></p>
+</article>

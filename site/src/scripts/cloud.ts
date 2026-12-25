@@ -8,6 +8,8 @@
  */
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, OrthographicCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from "three";
 import { clearOf, dial, type Plane } from "./dial";
+import { built, BUILD, DONE, height, spark, thrust, type Site } from "./launch";
+import { barAt, barTint, TURN, type Place } from "./sign";
 
 /** A shape: for each dot a place (0–1 in its box), a relief, a colour and a size. */
 interface Shape {
@@ -20,6 +22,10 @@ interface Shape {
   pitch: number;
   /** How many dots it shows; the rest wait unseen. */
   used: number;
+  /** The dots from here on are the bar of the agent's iQ sign: they turn about its ear. */
+  bar?: { from: number; uv: Float32Array; ring: Int32Array; rgb: Float32Array };
+  /** A rocket that can leave: its own dots and where they belong, the dots of the pad it hides, and the first of the dots kept for its fire. */
+  rocket?: { ship: Int32Array; home: Float32Array; under: Int32Array; full: Float32Array; from: number; fresh: boolean };
 }
 export interface StopSpec {
   kind: "dial" | "picture" | "text";
@@ -28,6 +34,10 @@ export interface StopSpec {
   src?: string;
   /** Where the dial lies, for the first stop. */
   plane?: Plane;
+  /** Where the iQ sign stands in the picture, if it has one. */
+  sign?: Place;
+  /** A rocket on its pad: `src` is the pad, `ship` the rocket. */
+  launch?: Site & { ship: string };
 }
 interface Stop extends StopSpec {
   el: HTMLElement;
@@ -37,12 +47,16 @@ interface Stop extends StopSpec {
   frame: number;
   /** The last frame in which it was drawn as a dial. */
   frame0: number;
+  /** Seconds since the sign began to turn or the engine was lit; below nought it waits. */
+  clock: number;
 }
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 /** How deep a picture is, as a part of its width. */
 const RELIEF = 0.36;
 const ease = (t: number) => t * t * (3 - 2 * t);
+/** How long the agent keeps its antenna up before the bar turns into the Q. */
+const WAIT = 1;
 /** Same dots, same order, every visit. */
 const noise = (i: number, k: number) => {
   const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -53,6 +67,8 @@ export interface Cloud {
   /** Where the page stands between stops: 2.25 is a quarter of the way from stop 2 to stop 3. */
   at(position: number): void;
   point(x: number, y: number, on: boolean): void;
+  /** A click or a tap: the rocket goes again, or the sign. */
+  press(x: number, y: number): void;
   measure(): void;
   /** The dial has moved. */
   turn(): void;
@@ -67,7 +83,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     return null;
   }
   const small = matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-  const COUNT = small ? 9000 : 19000;
+  const COUNT = small ? 11000 : 24000;
 
   const pos = new Float32Array(COUNT * 3);
   const col = new Float32Array(COUNT * 3);
@@ -123,7 +139,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   scene.add(points);
   const camera = new OrthographicCamera(0, 1, 0, 1, -1, 1);
 
-  const stops: Stop[] = specs.map((s) => ({ ...s, el: s.box(), shape: null, top: 0, frame: -9, frame0: -9 }));
+  const stops: Stop[] = specs.map((s) => ({ ...s, el: s.box(), shape: null, top: 0, frame: -9, frame0: -9, clock: -WAIT }));
 
   /* ------------------------------------------------------------- the shapes */
   const pixels = (source: CanvasImageSource, w: number, h: number) => {
@@ -131,6 +147,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     c.width = w;
     c.height = h;
     const g = c.getContext("2d", { willReadFrequently: true })!;
+    g.imageSmoothingQuality = "high";
     g.drawImage(source, 0, 0, w, h);
     return g.getImageData(0, 0, w, h).data;
   };
@@ -146,24 +163,26 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
    * squares that hold ink. The grid is made finer or coarser until the picture
    * uses every dot there is.
    */
-  async function fromPicture(src: string): Promise<Shape> {
-    const N = 480;
+  async function fromPicture({ src, sign, launch }: StopSpec): Promise<Shape> {
+    const N = 640;
     const M = 160;
-    const [a, b] = await Promise.all([load(src), load(src.replace(".webp", "-depth.webp"))]);
-    const p = pixels(a, N, N);
-    const depth = pixels(b, M, M);
-    // The rim of an object takes the depth of the object beside it, or it would stay behind when the picture turns.
+    const names = launch ? [src!, launch.ship] : [src!];
+    const files = await Promise.all(names.flatMap((n) => [load(n), load(n.replace(".webp", "-depth.webp"))]));
+    const layers = names.map((_n, i) => ({ image: files[i * 2]!, ink: pixels(files[i * 2]!, N, N), depth: pixels(files[i * 2 + 1]!, M, M) }));
+    let { depth } = layers[0]!;
+    /** Relief at a place in the picture, 0 (far) to 1 (near). */
     const deep = (x: number, y: number) => {
-      for (let r = 0; r < 4; r++) {
-        let d = 0;
-        for (let v = Math.max(0, y - r); v <= Math.min(M - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(M - 1, x + r); u++) d = Math.max(d, depth[(v * M + u) * 4]!);
-        if (d > 24) return d / 255;
-      }
-      return 0;
+      const u = clamp(x * M - 0.5, 0, M - 1.001);
+      const v = clamp(y * M - 0.5, 0, M - 1.001);
+      const i = (v | 0) * M + (u | 0);
+      const at = (k: number) => depth[k * 4]!;
+      const top = at(i) + (at(i + 1) - at(i)) * (u % 1);
+      const low = at(i + M) + (at(i + M + 1) - at(i + M)) * (u % 1);
+      return (top + (low - top) * (v % 1)) / 255;
     };
     const c = Math.cos(0.26);
     const s = Math.sin(0.26);
-    const walk = (cells: number, visit?: (x: number, y: number, i: number) => void) => {
+    const walk = (cells: number, p: Uint8ClampedArray, visit?: (x: number, y: number, i: number) => void) => {
       let n = 0;
       const R = Math.ceil(cells * 0.72);
       for (let v = -R; v <= R; v++)
@@ -178,39 +197,177 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         }
       return n;
     };
+    // Six rows of dots, as long as the bar is.
+    const ROWS = 6;
+    const COLS = 32;
+    const own = COUNT - (sign ? ROWS * COLS : 0) - (launch ? Math.round(COUNT * 0.2) : 0);
     let lo = 40;
     let hi = 420;
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
-      if (walk(mid) > COUNT) hi = mid;
+      if (layers.reduce((n, l) => n + walk(mid, l.ink), 0) > own) hi = mid;
       else lo = mid;
     }
     const shape = empty(lo);
+    // Each dot takes the mean colour of its square, not that of one pixel in it: shrink the picture to the grid first.
+    const F = Math.min(N, Math.round(lo * 1.35));
+    const fines = layers.map((l) => (F < N ? pixels(l.image, F, F) : l.ink));
+    let fine = fines[0]!;
+    const spot = [0, 0, 0, 0];
+    const blend = (x: number, y: number) => {
+      const u = clamp(x * F - 0.5, 0, F - 1.001);
+      const v = clamp(y * F - 0.5, 0, F - 1.001);
+      const i = (v | 0) * F + (u | 0);
+      const fu = u % 1;
+      const fv = v % 1;
+      spot.fill(0);
+      for (const [j, w] of [[i, (1 - fu) * (1 - fv)], [i + 1, fu * (1 - fv)], [i + F, (1 - fu) * fv], [i + F + 1, fu * fv]] as const) {
+        const q = (fine[j * 4 + 3]! / 255) * w;
+        for (let k = 0; k < 3; k++) spot[k]! += (fine[j * 4 + k]! / 255) * q;
+        spot[3]! += q;
+      }
+      return spot[3]! || 1;
+    };
     const found: number[] = [];
-    walk(lo, (x, y, i) => found.push(x, y, i));
+    layers.forEach((l, q) => walk(lo, l.ink, (x, y) => found.push(x, y, q)));
     const order = shuffle(found.length / 3);
+    const ship: number[] = [];
+    const under: number[] = [];
     for (let k = 0; k < order.length; k++) {
       const j = order[k]! * 3;
       const x = found[j]!;
       const y = found[j + 1]!;
-      const i = found[j + 2]!;
-      const alpha = p[i + 3]! / 255;
-      const r = p[i]! / 255;
-      const g = p[i + 1]! / 255;
-      const bl = p[i + 2]! / 255;
+      const layer = found[j + 2]!;
+      fine = fines[layer]!;
+      depth = layers[layer]!.depth;
+      if (layer) ship.push(k);
+      else if (launch) {
+        // Hidden behind the rocket, and well inside its outline: it may sway a little before it leaves.
+        const over = (u: number, v: number) => layers[1]!.ink[((clamp(y + v) * (N - 1)) | 0) * N * 4 + ((clamp(x + u) * (N - 1)) | 0) * 4 + 3]! > 60;
+        if (over(0, 0) && over(0.014, 0) && over(-0.014, 0) && over(0, 0.014) && over(0, -0.014)) under.push(k);
+      }
+      const alpha = blend(x, y);
+      const r = spot[0]! / alpha;
+      const g = spot[1]! / alpha;
+      const bl = spot[2]! / alpha;
       const light = r * 0.3 + g * 0.59 + bl * 0.11;
       shape.xy[k * 2] = x;
       shape.xy[k * 2 + 1] = y;
-      const d = deep((x * M) | 0, (y * M) | 0);
-      shape.z[k] = d ? d - 0.5 : -0.3;
+      shape.z[k] = deep(x, y) - 0.5;
       // Ink on white: the darker the spot, the wider the dot. Pale spots are also deepened a little so they hold on the page.
-      shape.size[k] = Math.sqrt(alpha) * (1.16 - 0.52 * light ** 1.6);
+      shape.size[k] = Math.sqrt(alpha) * (1.16 - 0.56 * light ** 1.8);
       // White paper shows between the dots and washes the picture out; stronger colour makes up for it.
-      const dim = 1.02 - 0.3 * light * light;
+      const dim = 1.02 - 0.24 * light * light;
       const full = (v: number) => clamp((light + (v - light) * 1.38) * dim);
-      shape.rgb.set([full(r), full(g), full(bl)], k * 3);
+      // White things are drawn in a cool, clear blue: plain grey dots would make them look dull.
+      const white = clamp((light - 0.5) * 2.4) * clamp(1 - (Math.max(r, g, bl) - Math.min(r, g, bl)) * 3.2);
+      shape.rgb.set([full(r) - 0.075 * white, full(g) + 0.005 * white, full(bl) + 0.12 * white], k * 3);
+    }
+    if (launch) {
+      const home = new Float32Array(ship.flatMap((k) => [shape.xy[k * 2]!, shape.xy[k * 2 + 1]!]));
+      shape.rocket = { ship: Int32Array.from(ship), home, under: Int32Array.from(under), full: Float32Array.from(under, (k) => shape.size[k]!), from: own, fresh: false };
+      for (const k of under) shape.size[k] = 0;
+    }
+    if (sign) {
+      const uv = new Float32Array(ROWS * COLS * 2);
+      const d = deep(sign.o[0], sign.o[1]);
+      for (let k = 0; k < ROWS * COLS; k++) {
+        uv[k * 2] = ((k % COLS) + 0.5) / COLS;
+        uv[k * 2 + 1] = (((k / COLS) | 0) + 0.5) / ROWS - 0.5;
+        shape.size[own + k] = 1;
+        shape.z[own + k] = d - 0.45;
+      }
+      const ring: number[] = [];
+      for (let k = 0; k < own; k++) if (Math.hypot(shape.xy[k * 2]! - sign.o[0], shape.xy[k * 2 + 1]! - sign.o[1]) < 0.115) ring.push(k);
+      shape.bar = { from: own, uv, ring: Int32Array.from(ring), rgb: Float32Array.from(ring.flatMap((k) => [...shape.rgb.subarray(k * 3, k * 3 + 3)])) };
     }
     return shape;
+  }
+
+  /** Lay the bar of the sign where it is at this moment. */
+  function layBar(s: Stop) {
+    const { from, uv, ring, rgb: calm } = s.shape!.bar!;
+    const { xy, rgb, size } = s.shape!;
+    const t = clamp(s.clock / TURN);
+    const place = barAt(s.sign!, t);
+    const tint = barTint(t);
+    // It locks into the gap with a flash that runs round the ring of the Q; the bar keeps its light.
+    const late = (s.clock - TURN * 0.86) / 1.15;
+    const flash = late > 0 && late < 1 ? Math.sin(Math.PI * late ** 0.45) : 0;
+    for (let j = 0; j < ring.length; j++) {
+      const k = ring[j]!;
+      const dx = xy[k * 2]! - s.sign!.o[0];
+      const dy = xy[k * 2 + 1]! - s.sign!.o[1];
+      const run = flash * clamp(1.2 - Math.abs(Math.hypot(dx, dy) / 0.115 - late * 1.5) * 1.6);
+      rgb[k * 3] = calm[j * 3]! + (0.2 - calm[j * 3]!) * run;
+      rgb[k * 3 + 1] = calm[j * 3 + 1]! + (0.78 - calm[j * 3 + 1]!) * run;
+      rgb[k * 3 + 2] = calm[j * 3 + 2]! + (1 - calm[j * 3 + 2]!) * run;
+    }
+    for (let k = 0; k < uv.length / 2; k++) {
+      const u = uv[k * 2]!;
+      const v = uv[k * 2 + 1]!;
+      xy[(from + k) * 2] = place[0] + place[2] * u + place[4] * v;
+      xy[(from + k) * 2 + 1] = place[1] + place[3] * u + place[5] * v;
+      // The light in the middle of the bar comes on as it settles.
+      const lit = clamp(t ** 3 * Math.max(0, 1 - Math.abs(u - 0.55) * 2.6) * 0.75 + flash * 0.6);
+      size[from + k] = 1 + flash * 0.55;
+      for (let c = 0; c < 3; c++) rgb[(from + k) * 3 + c] = tint[c]! + ((c ? 0.96 : 0.5) - tint[c]!) * lit;
+    }
+  }
+
+  /** Lay out the rocket, its pad, its fire and its smoke for this moment. `leaving`: how far the page has gone on to the next picture. */
+  const one = new Float32Array(6);
+  let burn = 0;
+  function layLaunch(s: Stop, box: DOMRect, leaving: number, dt: number) {
+    const site = s.launch!;
+    const { ship, home, under, full, from } = s.shape!.rocket!;
+    const { xy, size, rgb } = s.shape!;
+    const t = clamp(s.clock, 0, DONE);
+    const idle = t === 0 || t >= DONE;
+    burn += dt;
+    // Scrolling on sends off a rocket that is still standing there.
+    const rise = idle ? 1.5 * leaving ** 1.7 : 0;
+    const push = idle ? clamp(leaving * 7) : 0;
+    const up = height(t) + rise;
+    const shake = Math.max(push, thrust(t)) * (up < 0.4 ? 0.0032 : 0.0012);
+    const dx = Math.sin(burn * 71) * shake;
+    const dy = Math.cos(burn * 83) * shake;
+    const line = idle ? -1 : built(t, site);
+    const building = !idle && t >= BUILD;
+    const r = s.shape!.rocket!;
+    if (building && !r.fresh)
+      // The dots of the rocket that left come back out of the smoke.
+      for (const k of ship) {
+        pos[k * 3] = box.left + (site.pad[0] + (noise(k, 5) - 0.5) * 0.9) * box.width;
+        pos[k * 3 + 1] = box.top + (site.pad[1] + 0.02 - noise(k, 6) * 0.1) * box.height;
+        vel[k * 2] = vel[k * 2 + 1] = 0;
+      }
+    r.fresh = building;
+    for (let j = 0; j < ship.length; j++) {
+      const k = ship[j]! * 2;
+      const x = home[j * 2]!;
+      const y = home[j * 2 + 1]!;
+      const waits = building && y < line;
+      // What is not built yet circles on the line that climbs the rocket.
+      xy[k] = waits ? site.nozzle[0] + Math.sin(burn * 5 + lag[ship[j]!]! * 6.3) * (0.17 + 0.1 * swirl[k]!) : x + dx;
+      xy[k + 1] = waits ? line + Math.cos(burn * 5 + lag[ship[j]!]! * 6.3) * 0.03 : y - up + dy;
+    }
+    const open = building ? 1 - clamp((t - BUILD) * 2) : clamp(up * 7);
+    for (let j = 0; j < under.length; j++) size[under[j]!] = full[j]! * open;
+    const quietly = idle && !push;
+    for (let k = from; k < COUNT; k++) {
+      if (quietly) {
+        size[k] = 0;
+        xy[k * 2] = site.nozzle[0];
+        xy[k * 2 + 1] = site.nozzle[1];
+        continue;
+      }
+      spark(one, site, idle ? leaving * 2.6 : t, rise, push, burn, [noise(k, 11), noise(k, 12), noise(k, 13), noise(k, 14)], k % 2 > 0);
+      size[k] = one[2]!;
+      xy[k * 2] = one[0]!;
+      xy[k * 2 + 1] = one[1]!;
+      rgb.set(one.subarray(3), k * 3);
+    }
   }
 
   /** The dial, in its own flat measure; it is laid down afresh in every frame. */
@@ -253,16 +410,19 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       let n = 0;
       for (let y = step / 2; y < c.height; y += step)
         for (let x = step / 2; x < c.width; x += step) {
-          const a = data[((y | 0) * c.width + (x | 0)) * 4 + 3]!;
-          if (a < 110) continue;
-          visit?.(x / c.width, y / c.height, a / 255);
+          // How much of the square the letter covers: small dots round off its curves and slants.
+          let a = 0;
+          for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) a += data[(clamp((y + v * step * 0.33) | 0, 0, c.height - 1) * c.width + clamp((x + u * step * 0.33) | 0, 0, c.width - 1)) * 4 + 3]!;
+          a /= 9 * 255;
+          if (a < 0.16) continue;
+          visit?.(x / c.width, y / c.height, a);
           n++;
         }
       return n;
     };
     let lo = 40;
-    // Never finer than five pixels: the grid itself should be readable.
-    let hi = Math.max(42, Math.round(box.width / (small ? 3.4 : 5.6)));
+    // Never finer than four pixels: the grid itself should be readable.
+    let hi = Math.max(42, Math.round(box.width / (small ? 2.9 : 4.3)));
     if (walk(hi) > COUNT)
       while (hi - lo > 1) {
         const mid = (lo + hi) >> 1;
@@ -279,8 +439,10 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       const j = order[k % order.length]! * 3;
       shape.xy[k * 2] = found[j]!;
       shape.xy[k * 2 + 1] = found[j + 1]!;
-      shape.size[k] = k < order.length ? 0.68 * found[j + 2]! : 0;
-      shape.rgb.set([0.16, 0.18, 0.24], k * 3);
+      shape.size[k] = k < order.length ? 0.74 * Math.sqrt(found[j + 2]!) : 0;
+      // From the ink of the text to the blue of the sign, along the name.
+      const q = ease(clamp(found[j]! * 1.25 - 0.2));
+      shape.rgb.set([0.08 - 0.04 * q, 0.13 + 0.23 * q, 0.32 + 0.68 * q], k * 3);
     }
     return shape;
   }
@@ -414,8 +576,33 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     const wideA = ra.width || 1;
     const wideB = rb.width || 1;
     const flying = m > 0 && m < 1;
+    // The sign on the agent's ear: its bar waits as an antenna, then turns into the gap of the Q. A touch of the ear sends it round again.
+    let turning = false;
+    for (const [s, away, r] of [[A, m, ra], [B, 1 - m, rb]] as const) {
+      if (s.shape?.rocket) {
+        if (away > 0.5 && s === B) s.clock = -WAIT;
+        else if (s.clock < DONE && (away < 0.06 || s.clock > 0)) {
+          s.clock += dt;
+          turning = true;
+        }
+        layLaunch(s, r, s === A ? m : 0, dt);
+      }
+      if (!s.shape?.bar) continue;
+      if (away > 0.5) s.clock = -WAIT;
+      else if (away < 0.06) {
+        const near = Math.hypot(hx - r.left - s.sign!.o[0] * r.width, hy - r.top - s.sign!.o[1] * r.height) < r.width * 0.11;
+        if (near && s.clock > TURN + 0.9) s.clock = -0.25;
+        if (s.clock < TURN + 1) {
+          s.clock += dt;
+          turning = true;
+        }
+      }
+      layBar(s);
+    }
     const whirl = solidA && solidB ? 1.9 : 1.1;
     const spread = Math.min(W, H) * 0.34;
+    const sparks = sa.rocket?.from ?? COUNT;
+    const stiff = sa.bar && turning ? sa.bar.from : COUNT;
     const drag = Math.exp(-dt * 11);
     const cool = Math.exp(-dt * 3.4);
     let moving = 0;
@@ -495,6 +682,22 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
 
       let x = pos[i3]!;
       let y = pos[i3 + 1]!;
+      if (i >= sparks && own === 0) {
+        // Fire is too quick for springs.
+        pos[i3] = tx;
+        pos[i3 + 1] = ty;
+        vel[i2] = vel[i2 + 1] = 0;
+        size[i] = inkA * swell;
+        col[i3] = sa.rgb[i3]!;
+        col[i3 + 1] = sa.rgb[i3 + 1]!;
+        col[i3 + 2] = sa.rgb[i3 + 2]!;
+        continue;
+      }
+      if (i >= stiff && own === 0) {
+        // The bar keeps its shape while it turns.
+        x += (tx - x) * 0.5;
+        y += (ty - y) * 0.5;
+      }
       if (plane) {
         // Turning carries the dots along; only what a hand does to them is sprung.
         if (joined) {
@@ -561,14 +764,14 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     aPos.needsUpdate = aCol.needsUpdate = aSize.needsUpdate = true;
     renderer.render(scene, camera);
     // Nothing left to move: stop drawing until something is touched or scrolled.
-    quiet = moving < 1.2 && place === goal && Number.isInteger(goal) && !life && !lively ? quiet + 1 : 0;
+    quiet = moving < 1.2 && place === goal && Number.isInteger(goal) && !life && !lively && !turning ? quiet + 1 : 0;
     if (quiet < 14) raf = requestAnimationFrame(frame);
   }
 
   /* ------------------------------------------------------------------ start */
   await document.fonts.ready;
   const fill = async (s: Stop) => {
-    s.shape = s.kind === "text" ? fromText(s) : s.kind === "dial" ? fromDial() : await fromPicture(s.src!);
+    s.shape = s.kind === "text" ? fromText(s) : s.kind === "dial" ? fromDial() : await fromPicture(s);
   };
   try {
     await fill(stops[0]!);
@@ -614,6 +817,14 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       hand.y = y;
       hand.on = on;
       stirred = performance.now();
+      wake();
+    },
+    press(x, y) {
+      const s = stops[Math.round(place)]!;
+      if (!s.shape || Math.abs(place - goal) > 0.1) return;
+      const r = s.el.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+      if ((s.shape.rocket && s.clock >= DONE) || (s.shape.bar && s.clock > TURN)) s.clock = s.shape.rocket ? 0 : -0.25;
       wake();
     },
     measure,

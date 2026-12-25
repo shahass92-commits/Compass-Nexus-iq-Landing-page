@@ -1,5 +1,6 @@
 ---
 import type { Service } from "../data/services";
+import Launch from "./Launch.astro";
 import Lines from "./Lines.astro";
 import Picture from "./Picture.astro";
 /**
@@ -16,12 +17,13 @@ const { services } = Astro.props;
 <div class="track" data-track>
   <div class="stage back" style={`--tint:${services[0]!.tint}`} data-stage aria-hidden="true">
     <div class="frame"><i class="aura"></i></div>
-    <figure class="picture" data-stage-picture></figure>
+    <figure class="picture" data-stage-picture data-q></figure>
   </div>
   <div class="stage front" aria-hidden="true"><div class="rim"></div></div>
   <div class="words">
     {
       services.map((s) => (
+        <>
         <article class="service" id={s.id} style={`--tint:${s.tint}`} data-service data-stop="picture">
           <div class="frame own">
             <i class="aura" />
@@ -40,6 +42,8 @@ const { services } = Astro.props;
             ))}
           </ul>
         </article>
+        {s.id === "design" && <Launch />}
+        </>
       ))
     }
   </div>

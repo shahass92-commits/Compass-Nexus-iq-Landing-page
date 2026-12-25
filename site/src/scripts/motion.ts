@@ -3,6 +3,9 @@ import { SplitText } from "gsap/SplitText";
 import type { Cloud, StopSpec } from "./cloud";
 import { dial, paintDial } from "./dial";
 import { initRing } from "./ring";
+import places from "../data/places.json";
+import type { Site } from "./launch";
+import type { Place } from "./sign";
 
 gsap.registerPlugin(SplitText);
 const $ = <T extends HTMLElement>(q: string, from: ParentNode = document) => from.querySelector<T>(q)!;
@@ -29,14 +32,20 @@ export function initMotion() {
   $$("[data-stop]").forEach((el) => {
     const service = el.matches("[data-service]");
     const own = $("[data-picture]", el) ?? el;
+    const src = own.querySelector("img")?.src;
+    // The rocket and its pad are two pictures, so that one can leave the other.
+    const flies = el.matches("[data-launch]");
     specs.push({
       kind: el.dataset.stop as StopSpec["kind"],
       box: () => (service && wide.matches ? stageOf(el) : own),
-      src: own.querySelector("img")?.src,
+      src: flies ? src!.replace("rocket", "rocket-pad") : src,
+      launch: flies ? { ...(places["rocket-ship"] as unknown as Site), ship: src!.replace("rocket", "rocket-ship") } : undefined,
+      sign: own.querySelector(".sign") ? (places.agent as unknown as Place) : undefined,
     });
     holds.push({ anchor: el, from: 0, to: 0 });
   });
   let cloud: Cloud | null = null;
+  let flat = false;
 
   /* ------------------------------------------------------------ drifting lines */
   interface Line {
@@ -116,8 +125,9 @@ export function initMotion() {
       if (pictures.get(t) !== now.id) {
         pictures.set(t, now.id);
         t.stage.style.setProperty("--tint", now.style.getPropertyValue("--tint"));
-        t.stage.querySelector("img")?.setAttribute("src", $<HTMLImageElement>("img", now).src);
-        if (t.list.length > 1) mark(now.id);
+        // Without the dots the glass shows the picture itself; the copy needs ids of its own.
+        if (flat) $("[data-stage-picture]", t.el).innerHTML = $("[data-picture]", now).innerHTML.replace(/\b(light|bar)-agent/g, "$1-stage");
+        if (t.list.length > 1) mark(now.dataset.partOf ?? now.id);
       }
       if (t.list.length > 1) {
         const r = t.el.getBoundingClientRect();
@@ -157,6 +167,7 @@ export function initMotion() {
   /* ------------------------------------------------------------------- the dots */
   const plain = () => {
     // No cloud: the dial is painted on a plain canvas, and the glass still needs its picture.
+    flat = true;
     const paper = document.createElement("canvas");
     paper.className = "paper";
     paper.setAttribute("aria-hidden", "true");
@@ -165,7 +176,6 @@ export function initMotion() {
       const dots = dial(innerWidth < 760);
       ring.onTurn(() => paintDial(paper, ring.plane, dots));
     });
-    for (const t of tracks) $("[data-stage-picture]", t.el).append(Object.assign(new Image(480, 480), { alt: "" }));
     pictures.forEach((_v, t) => pictures.set(t, ""));
     update();
   };
@@ -183,6 +193,7 @@ export function initMotion() {
       const away = () => c.point(-9999, -9999, false);
       addEventListener("pointermove", (e) => e.pointerType !== "touch" && put(e), { passive: true });
       root.addEventListener("pointerleave", away);
+      addEventListener("click", (e) => !(e.target as Element).closest("a, button") && c.press(e.clientX, e.clientY));
       // Touch events keep coming while the page is being scrolled; pointer events do not.
       addEventListener("touchstart", (e) => put(e.touches[0]!), { passive: true });
       addEventListener("touchmove", (e) => put(e.touches[0]!), { passive: true });

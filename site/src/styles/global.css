@@ -468,19 +468,29 @@ h1 {
     0 30px 40px -18px rgba(30, 58, 120, 0.45);
   transform: translateZ(calc(var(--tile, 140px) * -0.1));
 }
-.tile img {
+.shot {
+  position: relative;
+  display: block;
   width: 116%;
-  max-width: none;
-  height: auto;
+  aspect-ratio: 1;
   margin: -9% -8% 0;
   pointer-events: none;
   transform: translateZ(calc(var(--tile, 140px) * 0.13));
 }
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The agent is shown from the waist up; its legs go down into the glass. */
+.bust .shot img {
+  mask: linear-gradient(#000 82%, transparent 99%);
+}
 @media (hover: hover) {
-  .tile img {
+  .shot {
     transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
   }
-  .tile:hover img {
+  .tile:hover .shot {
     transform: translateZ(calc(var(--tile, 140px) * 0.24)) translateY(-3%);
   }
 }
@@ -559,8 +569,106 @@ html:not(.js) .tile {
   height: 100%;
   mask: radial-gradient(circle, #000 1.75px, transparent 2.2px) 0 0 / 4.4px 4.4px;
 }
-.dots .picture img {
+.dots .picture :is(img, .sign) {
   visibility: hidden;
+}
+
+/* The bar of the iQ sign on the agent's ear: an antenna that turns into the tail of the Q (components/Sign.astro). */
+.sign {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: #1f62ff;
+}
+.sign .glow {
+  fill: currentColor;
+  opacity: 0.2;
+}
+.sign .turn {
+  transform: rotate(-105deg);
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sign .long {
+  transform: scaleX(1.55);
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sign .light {
+  opacity: 0;
+  transform: translateX(60px);
+  transition: opacity 0.4s;
+}
+[data-q] > .sign .turn,
+.tile:is([data-q], :hover, :focus-visible) .sign .turn {
+  transform: rotate(360deg);
+  transition: transform 1.7s cubic-bezier(0.62, 0, 0.18, 1);
+}
+[data-q] > .sign .long,
+.tile:is([data-q], :hover, :focus-visible) .sign .long {
+  transform: none;
+  transition: transform 1.7s cubic-bezier(0.62, 0, 0.18, 1);
+}
+[data-q] > .sign .light {
+  opacity: 1;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign {
+  animation: hues 1.7s linear;
+}
+/* The bar locks into the gap with a flash, and keeps its light. */
+.tile:is([data-q], :hover, :focus-visible) .sign .light {
+  opacity: 1;
+  transition: opacity 0.35s 1.45s;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign .light {
+  animation: breathe 3.4s 1.9s ease-in-out infinite;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign .glow {
+  animation: flash 1.1s 1.42s ease-out both;
+}
+.still .sign * {
+  transition: none !important;
+}
+html:not(.js) .sign :is(.turn, .long) {
+  transform: none;
+}
+[data-halted] .sign,
+[data-halted] .sign :is(.light, .glow) {
+  animation-play-state: paused !important;
+}
+@keyframes hues {
+  25% {
+    color: #0db8f2;
+  }
+  50% {
+    color: #0fc89a;
+  }
+  75% {
+    color: #8047ff;
+  }
+}
+@keyframes flash {
+  0% {
+    opacity: 0.2;
+  }
+  22% {
+    opacity: 0.85;
+    fill: #7fe6ff;
+  }
+  100% {
+    opacity: 0.32;
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateX(60px);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateX(84px);
+  }
 }
 
 /* ------------------------------------------------------------------- letters */
@@ -630,6 +738,9 @@ html:not(.motion) .line {
 }
 .service .head {
   margin-bottom: 22px;
+}
+.service .row {
+  margin-top: 26px;
 }
 .items {
   display: grid;
