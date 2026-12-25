@@ -1,5 +1,6 @@
 ---
-import "@fontsource-variable/mona-sans/wdth.css";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource/libertinus-sans/latin-400.css";
 import "../styles/global.css";
 import { site } from "../data/services";
 
@@ -12,7 +13,7 @@ const moved = "live stats corridor landmark daynight twin process highway fleet 
 ---
 
 <!doctype html>
-<html lang="en" data-sky="day">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31,27 +32,21 @@ const moved = "live stats corridor landmark daynight twin process highway fleet 
     <meta property="og:image" content={card} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Compass Nexus iQ: eight services as planets around a sun" />
+    <meta property="og:image:alt" content="Compass Nexus iQ: a ring of glass cards around the headline" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" sizes="32x32" href={`${base}assets/home/favicon-32.png`} />
     <link rel="apple-touch-icon" href={`${base}assets/home/apple-touch-icon.png`} />
     <script is:inline>
-      // Runs before first paint so the chosen sky never flashes.
+      // Runs before first paint, so nothing that will be revealed flashes first.
       (function () {
         var root = document.documentElement;
         root.classList.add("js");
-        var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        root.classList.add(still ? "still" : "motion");
+        root.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
         // If the main script never arrives, stop hiding what it would reveal.
         setTimeout(function () {
           if (!("ready" in root.dataset)) root.classList.replace("motion", "still");
         }, 4000);
-        try {
-          var forced = new URLSearchParams(location.search).get("sky");
-          var saved = forced || localStorage.getItem("cniq-sky");
-          if (saved === "day" || saved === "night") root.dataset.sky = saved;
-        } catch (e) {}
       })();
     </script>
   </head>

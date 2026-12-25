@@ -1,322 +1,319 @@
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
-import { paintBar } from "./sky";
-import { deepAt, state, STATIONS } from "./state";
+import type { Cloud, StopSpec } from "./cloud";
+import { dial, paintDial } from "./dial";
+import { initRing } from "./ring";
+import places from "../data/places.json";
+import type { Site } from "./launch";
+import type { Place } from "./sign";
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
-
-const all = <T extends HTMLElement>(q: string, root: ParentNode = document) => [...root.querySelectorAll<T>(q)];
-const one = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
-
-/** The layout in which featured sections pin; must match the media query in global.css. */
-const PINNED = "(min-width: 960px) and (min-height: 640px)";
-
-/* ------------------------------------------------------------ scroll to scene */
-function trackStations(still: boolean) {
-  const enter: number[] = STATIONS.map((_, i) => (i ? 0 : 1));
-  const links = all<HTMLAnchorElement>("[data-nav]");
-  const dusk = one(".sky-bg .dusk");
-  const space = one(".sky-bg .deep");
-  let current = "";
-  let depth = -1;
-  const publish = () => {
-    const p = enter.reduce((a, b) => a + b, -1);
-    // Without motion the scene cuts between stations instead of travelling.
-    state.progress = still ? Math.round(p) : p;
-    const deep = deepAt(state.progress);
-    if (deep !== depth) {
-      depth = deep;
-      // White turns blue before it turns black, as an evening does.
-      dusk.style.opacity = Math.min(1, deep * 2).toFixed(3);
-      space.style.opacity = Math.max(0, deep * 1.7 - 0.7).toFixed(3);
-      const dark = deep > 0.32;
-      if (dark !== "deep" in document.documentElement.dataset) {
-        document.documentElement.toggleAttribute("data-deep", dark);
-        paintBar();
-      }
-    }
-    const here = STATIONS[Math.round(p)]!;
-    if (here !== current) {
-      current = here;
-      for (const a of links) {
-        if (a.dataset.nav === here) a.setAttribute("aria-current", "true");
-        else a.removeAttribute("aria-current");
-      }
-    }
-  };
-  STATIONS.forEach((name, i) => {
-    const el = one(`[data-station="${name}"]`);
-    if (i)
-      ScrollTrigger.create({
-        trigger: el,
-        start: "top bottom",
-        end: "clamp(top top)",
-        onUpdate: (s) => ((enter[i] = s.progress), publish()),
-        onRefresh: (s) => ((enter[i] = s.progress), publish()),
-      });
-    ScrollTrigger.create({
-      trigger: el,
-      start: "top top",
-      end: "clamp(bottom bottom)",
-      onUpdate: (s) => (state.local[name] = still ? 0.6 : s.progress),
-      onRefresh: (s) => {
-        state.local[name] = still ? 0.6 : s.progress;
-        state.travel[name] = (s.end - s.start) / innerHeight;
-      },
-    });
-  });
-}
-
-/* ----------------------------------------------------------------------- hero */
-function hero() {
-  const back = one("[data-wordmark-back]");
-  const front = one("[data-wordmark-front]");
-  const solid = SplitText.create(back.children, { type: "chars", aria: "none" });
-  const clear = SplitText.create(front.children, { type: "chars", aria: "none" });
-  front.setAttribute("aria-label", "COMPASS NEXUS iQ");
-  const headline = SplitText.create("[data-hero-headline]", { type: "lines", mask: "lines", linesClass: "line" });
-
-  gsap
-    .timeline({ defaults: { ease: "expo.out", duration: 1.5 }, onComplete: () => headline.revert() })
-    .set("[data-hero-headline], [data-wordmark-back], [data-wordmark-front]", { autoAlpha: 1 })
-    // The two layers arrive from opposite sides of the canvas and meet in register.
-    .from(solid.chars, { yPercent: 70, scale: 0.7, autoAlpha: 0, stagger: { each: 0.035, from: "center" } }, 0.1)
-    .from(clear.chars, { yPercent: -46, scale: 1.4, autoAlpha: 0, stagger: { each: 0.035, from: "edges" } }, 0.25)
-    .from(headline.lines, { yPercent: 110, stagger: 0.09, duration: 1.1 }, 0.75)
-    .fromTo("[data-hero-lead], [data-hero-row], [data-hero-tag]", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.9, stagger: 0.09, ease: "power3.out" }, 0.95);
-
-  gsap
-    .timeline({ scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: 0.6 }, defaults: { ease: "none" } })
-    .to(back, { yPercent: 120, scale: 0.86 }, 0)
-    .to(front, { yPercent: -60, scale: 1.18 }, 0);
-}
-
-/* ------------------------------------------------- layered words, front to back */
-function words() {
-  const deep = all("[data-word-back]");
-  const mid = all("[data-word-mid]");
-  const front = all("[data-word-front]");
-  const lines = all("[data-word-line]");
-  const tl = gsap.timeline({
-    scrollTrigger: { trigger: ".words", start: "top top", end: "bottom bottom", scrub: 0.7 },
-    defaults: { ease: "none" },
-  });
-  mid.forEach((el, i) => {
-    const chars = SplitText.create(el, { type: "chars", aria: "none" }).chars;
-    const clear = SplitText.create(front[i]!, { type: "chars" }).chars;
-    const say = SplitText.create(lines[i]!, { type: "words" }).words;
-    const t = i;
-    // Three depths of one word: they drift in apart, line up, then part again.
-    tl.set([deep[i]!, el, front[i]!, lines[i]!], { opacity: 1 }, t)
-      .fromTo(deep[i]!, { scale: 1.7, autoAlpha: 0 }, { scale: 1.32, autoAlpha: 1, duration: 0.4 }, t)
-      .fromTo(chars, { yPercent: 90, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.24, stagger: 0.012, ease: "power3.out" }, t + 0.04)
-      .fromTo(clear, { yPercent: -70, scale: 1.25, autoAlpha: 0 }, { yPercent: 0, scale: 1, autoAlpha: 1, duration: 0.26, stagger: { each: 0.012, from: "end" }, ease: "power3.out" }, t + 0.06)
-      .fromTo(say, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.14, stagger: 0.02, ease: "power2.out" }, t + 0.2);
-    const last = i === mid.length - 1;
-    tl.to(deep[i]!, { scale: 1.12, duration: 0.34 }, t + 0.42);
-    if (!last)
-      tl.to(deep[i]!, { scale: 0.9, autoAlpha: 0, duration: 0.24 }, t + 0.76)
-        .to(el, { scale: 0.86, autoAlpha: 0, duration: 0.24, ease: "power2.in" }, t + 0.76)
-        .to(front[i]!, { scale: 1.7, autoAlpha: 0, duration: 0.24, ease: "power2.in" }, t + 0.76)
-        .to(lines[i]!, { autoAlpha: 0, y: -26, duration: 0.18 }, t + 0.76);
-  });
-  tl.to({}, { duration: 0.12 });
-}
-
-/* ------------------------------------------------------ four steps told by dots */
-/** Where along the section each step hands over to the next; the shapes in scene/dots.ts keep the same beat. */
-const BEATS = [0, 0.24, 0.47, 0.8, 1];
-
-function dots() {
-  const steps = all("[data-dot-step]");
-  const tl = gsap.timeline({ scrollTrigger: { trigger: ".dots", start: "top top", end: "bottom bottom", scrub: 0.5 }, defaults: { ease: "none" } });
-  steps.forEach((el, i) => {
-    const title = el.querySelector<HTMLElement>("h3")!;
-    const rest = [...el.children].slice(1);
-    const [from, to] = [BEATS[i]!, BEATS[i + 1]!];
-    if (i)
-      tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.035 }, from)
-        .fromTo(title, { "--part": 1, y: 60 }, { "--part": 0, y: 0, duration: 0.07, ease: "power2.out" }, from)
-        .fromTo(rest, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.045, ease: "power2.out" }, from + 0.035);
-    if (i < steps.length - 1)
-      tl.to(title, { "--part": 1, y: -60, duration: 0.06, ease: "power2.in" }, to - 0.06)
-        .to(rest, { opacity: 0, y: -24, duration: 0.03, ease: "power2.in" }, to - 0.06)
-        .to(el, { opacity: 0, duration: 0.03 }, to - 0.03);
-  });
-  tl.set({}, {}, 1);
-  gsap.from(steps[0]!.children, { opacity: 0, y: 40, stagger: 0.1, duration: 0.9, ease: "expo.out", scrollTrigger: { trigger: ".dots", start: "top 30%", toggleActions: "play none none reverse" } });
-}
-
-/** The rail is a scroll bar for the dot section. */
-function rail() {
-  const el = one("[data-dot-rail]");
-  const names = all("[data-dot-step] h3").map((h) => h.textContent!.trim());
-  const abort = new AbortController();
-  const on = { signal: abort.signal };
-  let step = -1;
-  /** Where a key press is heading, so that quick presses add up. */
-  let aim = -1;
-  let settle = 0;
-  const st = ScrollTrigger.create({
-    trigger: ".dots",
-    start: "top top",
-    end: "bottom bottom",
-    onUpdate: (s) => draw(s.progress),
-    onRefresh: (s) => draw(s.progress),
-  });
-  function draw(p: number) {
-    el.style.setProperty("--at", p.toFixed(4));
-    const now = BEATS.findLastIndex((b, i) => i < names.length && p >= b);
-    if (now === step) return;
-    step = now;
-    el.setAttribute("aria-valuenow", String(now + 1));
-    el.setAttribute("aria-valuetext", names[now]!);
-  }
-  const go = (p: number, behavior: ScrollBehavior) => window.scrollTo({ top: st.start + gsap.utils.clamp(0, 1, p) * (st.end - st.start), behavior });
-  const rows = el.children;
-  const drag = (e: PointerEvent) => {
-    const a = rows[0]!.getBoundingClientRect();
-    const b = rows[rows.length - 1]!.getBoundingClientRect();
-    go((e.clientY - a.top - a.height / 2) / (b.top - a.top), "instant");
-  };
-  el.addEventListener("pointerdown", (e) => (el.setPointerCapture(e.pointerId), (el.dataset.held = ""), drag(e)), on);
-  el.addEventListener("pointermove", (e) => el.hasPointerCapture(e.pointerId) && drag(e), on);
-  el.addEventListener("lostpointercapture", () => delete el.dataset.held, on);
-  el.addEventListener(
-    "keydown",
-    (e) => {
-      const now = aim < 0 ? step : aim;
-      const to = { ArrowDown: now + 1, ArrowRight: now + 1, ArrowUp: now - 1, ArrowLeft: now - 1, Home: 0, End: names.length - 1 }[e.key];
-      if (to === undefined) return;
-      e.preventDefault();
-      const i = (aim = gsap.utils.clamp(0, names.length - 1, to));
-      clearTimeout(settle);
-      settle = window.setTimeout(() => (aim = -1), 1200);
-      // Land where the step's own shape is complete.
-      go([0, 0.36, 0.58, 1][i]!, "smooth");
-    },
-    on,
-  );
-  return () => abort.abort();
-}
-
-/* ---------------------------------------------------- tiles through the handset */
-function orbit() {
-  const stage = one("[data-orbit]");
-  const tiles = all("[data-tile]", stage);
-  const pages = all("[data-orbit-page]", stage);
-  let step = 8;
-  let open = 0;
-  const measure = () => {
-    const css = getComputedStyle(tiles[0]!);
-    const tile = tiles[0]!.offsetWidth;
-    const radius = parseFloat(css.transformOrigin.split(" ")[1]!);
-    step = ((tile * 1.24) / radius) * (180 / Math.PI);
-  };
-  const set = tiles.map((t) => gsap.quickSetter(t, "rotation", "deg"));
-  const draw = (progress: number) => {
-    const x = progress * (tiles.length - 1);
-    const i = Math.floor(x);
-    // Dwell while a tile is inside the glass, then hand over quickly.
-    const f = gsap.utils.clamp(0, 1, (x - i - 0.28) / 0.44);
-    const at = i + f * f * (3 - 2 * f);
-    set.forEach((s, n) => s((n - at) * step));
-    const now = Math.round(at);
-    if (now !== open) {
-      pages[open]?.removeAttribute("data-on");
-      pages[now]?.setAttribute("data-on", "");
-      open = now;
-    }
-  };
-  measure();
-  draw(0);
-  const proxy = { p: 0 };
-  gsap.to(proxy, {
-    p: 1,
-    ease: "none",
-    onUpdate: () => draw(proxy.p),
-    scrollTrigger: { trigger: ".orbit", start: "top 12%", end: "bottom bottom", scrub: 0.5, onRefresh: () => (measure(), draw(proxy.p)) },
-  });
-}
-
-/* ------------------------------------------------------------ section headings */
-function headings() {
-  for (const el of all("[data-layered]")) {
-    gsap.fromTo(el, { "--part": 1 }, { "--part": 0, ease: "power1.out", scrollTrigger: { trigger: el, start: "top 98%", end: "top 38%", scrub: 0.6 } });
-    SplitText.create(el, {
-      type: "lines",
-      mask: "lines",
-      linesClass: "line",
-      autoSplit: true,
-      onSplit: (self) =>
-        gsap.from(self.lines, { yPercent: 112, duration: 1.05, ease: "expo.out", stagger: 0.08, scrollTrigger: { trigger: el, start: "top 84%" } }),
-    });
-  }
-}
-
-/* --------------------------------------------------------------------- agents */
-function agents(followScroll: boolean) {
-  const section = one(".agents");
-  const rows = all(".acc", section);
-  const show = (i: number) => {
-    state.agent = i;
-    rows.forEach((r, n) => {
-      r.toggleAttribute("data-open", n === i);
-      r.querySelector("button")!.setAttribute("aria-expanded", String(n === i));
-    });
-  };
-  const track = followScroll
-    ? ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: (s) => {
-          const i = Math.min(rows.length - 1, Math.floor(s.progress * rows.length));
-          if (i !== state.agent) show(i);
-        },
-      })
-    : null;
-  const abort = new AbortController();
-  rows.forEach((r, i) =>
-    r.querySelector("button")!.addEventListener(
-      "click",
-      () => {
-        show(i);
-        // Keep the scroll position and the open row in agreement.
-        if (track) window.scrollTo({ top: track.start + ((i + 0.5) / rows.length) * (track.end - track.start), behavior: "instant" });
-      },
-      { signal: abort.signal },
-    ),
-  );
-  return () => abort.abort();
-}
+gsap.registerPlugin(SplitText);
+const $ = <T extends HTMLElement>(q: string, from: ParentNode = document) => from.querySelector<T>(q)!;
+const $$ = <T extends HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T>(q)];
+const clamp = gsap.utils.clamp(0, 1);
+const root = document.documentElement;
+/** The words stand beside the glass; otherwise they pass below it. */
+const wide = matchMedia("(min-width: 700px) and (min-aspect-ratio: 6/5)");
 
 export function initMotion() {
-  const root = document.documentElement;
-  const mm = gsap.matchMedia();
-  mm.add({ still: "(prefers-reduced-motion: reduce)", pinned: PINNED, any: "all" }, (ctx) => {
-    const { still, pinned } = ctx.conditions as { still: boolean; pinned: boolean };
-    root.classList.toggle("still", still);
-    root.classList.toggle("motion", !still);
-    state.moving = !still && root.dataset.paused === undefined;
-    // Created in page order, so ScrollTrigger refreshes them in page order.
-    if (!still) {
-      hero();
-      words();
-      dots();
-    }
-    const stopRail = still ? null : rail();
-    if (!still) orbit();
-    const stopAgents = agents(pinned && !still);
-    if (!still) headings();
-    trackStations(still);
-    return () => (stopRail?.(), stopAgents());
+  const still = root.classList.contains("still");
+  const ring = initRing(still);
+  if (!still) arrive(ring);
+
+  /* ------------------------------------------- where the dots stand, and when */
+  const stageOf = (el: HTMLElement) => $("[data-stage-picture]", el.closest<HTMLElement>("[data-track]")!);
+  interface Hold {
+    /** Its height on the page is how long the picture is held. */
+    anchor: HTMLElement;
+    from: number;
+    to: number;
+  }
+  const holds: Hold[] = [{ anchor: $("[data-hero]"), from: 0, to: 0 }];
+  const specs: StopSpec[] = [{ kind: "dial", box: () => $("[data-hero]"), plane: ring.plane }];
+  $$("[data-stop]").forEach((el) => {
+    const service = el.matches("[data-service]");
+    const own = $("[data-picture]", el) ?? el;
+    const src = own.querySelector("img")?.src;
+    // The rocket and its pad are two pictures, so that one can leave the other.
+    const flies = el.matches("[data-launch]");
+    specs.push({
+      kind: el.dataset.stop as StopSpec["kind"],
+      box: () => (service ? stageOf(el) : own),
+      src: flies ? src!.replace("rocket", "rocket-pad") : src,
+      launch: flies ? { ...(places["rocket-ship"] as unknown as Site), ship: src!.replace("rocket", "rocket-ship") } : undefined,
+      sign: own.querySelector(".sign") ? (places.agent as unknown as Place) : undefined,
+    });
+    holds.push({ anchor: el, from: 0, to: 0 });
   });
-  document.fonts.ready.then(() => ScrollTrigger.refresh());
+  let cloud: Cloud | null = null;
+  let flat = false;
+
+  /* ------------------------------------------------------------ drifting lines */
+  interface Line {
+    el: HTMLElement;
+    y: number;
+    free: number;
+    at: number;
+    sway: number;
+  }
+  let lines: Line[] = [];
+
+  const heads = still ? [] : $$(".service .head, .agents .head");
+  for (const h of heads) {
+    let i = 0;
+    for (const line of $$("[data-line]", h))
+      line.replaceChildren(...[...line.textContent!].map((c) => Object.assign(document.createElement("span"), { className: "c", textContent: c, style: `--i:${i++}` })));
+  }
+
+  let vh = innerHeight;
+  /** Where the glass ends when it stands above the words; 0 when it stands beside them. */
+  let lid = 0;
+  const measure = () => {
+    vh = innerHeight;
+    const end = root.scrollHeight - vh;
+    lid = wide.matches ? 0 : tracks[0]!.stage.offsetHeight;
+    holds.forEach((h, i) => {
+      const r = h.anchor.getBoundingClientRect();
+      const top = r.top + scrollY;
+      const slack = Math.min(r.height, vh) / 2 - vh / 2;
+      h.from = Math.min(end, top + slack - vh * 0.16);
+      h.to = Math.min(end, top + r.height - vh - slack + vh * 0.16);
+      if (lid && h.anchor.matches("[data-service]")) {
+        // Below the glass: a picture has formed when its heading is half-way up the free space, and goes when its last line is.
+        h.from = Math.min(end, top - lid - (vh - lid) * 0.42);
+        h.to = Math.min(end, top + r.height - lid - (vh - lid) * 0.95);
+      }
+      if (!i) h.from = 0;
+      // Leave room to travel: a picture never starts before the last one ended.
+      else if (h.from < holds[i - 1]!.to + vh * 0.12) {
+        const mid = (h.from + holds[i - 1]!.to) / 2;
+        holds[i - 1]!.to = mid - vh * 0.06;
+        h.from = mid + vh * 0.06;
+      }
+      h.to = Math.max(h.to, h.from);
+    });
+    lines = still
+      ? []
+      : $$("[data-line]").map((el) => {
+          const r = el.getBoundingClientRect();
+          const verse = !!el.closest(".verse");
+          return {
+            el,
+            y: r.top + scrollY + r.height / 2,
+            free: Math.max(0, el.parentElement!.clientWidth - el.offsetWidth),
+            at: Number(el.style.getPropertyValue("--at")),
+            sway: verse ? 0.95 : 0.5,
+          };
+        });
+    cloud?.measure();
+    update();
+    for (const box of $$("[data-word]")) {
+      const name = $$(":scope > span", box).at(-1);
+      const stop = box.querySelector("i");
+      if (name && stop && !gsap.isTweening(stop)) gsap.set(stop, { x: name.offsetWidth });
+    }
+  };
+
+  /* -------------------------------------------------------- one pass per scroll */
+  const tracks = $$("[data-track]").map((el) => ({ el, stage: $("[data-stage]", el), list: $$("[data-service]", el) }));
+  const dock = $("[data-switch]");
+  const links = $$<HTMLAnchorElement>("a", dock);
+  let current = "";
+  const pictures = new Map(tracks.map((t) => [t, ""]));
+
+  function update() {
+    const y = scrollY;
+    let i = holds.length - 1;
+    while (i > 0 && y < holds[i]!.from) i--;
+    const b = holds[i + 1];
+    const place = b && y > holds[i]!.to ? i + clamp((y - holds[i]!.to) / Math.max(1, b.from - holds[i]!.to)) : i;
+    cloud?.at(place);
+    const nearest = holds[Math.round(place)]!.anchor;
+    for (const h of heads) {
+      const top = h.getBoundingClientRect().top;
+      if (top < vh * 0.88) h.classList.add("wrote");
+      else if (top > vh) h.classList.remove("wrote");
+    }
+    for (const l of lines) {
+      const n = (l.y - y) / vh;
+      if (n < -0.2 || n > 1.2) continue;
+      // Lines low on the screen stand to the left, high ones to the right, each a little out of step.
+      const at = clamp(l.at + (0.5 - n) * l.sway);
+      const near = clamp((1 - n) / 0.17);
+      l.el.style.transform = `translate3d(${(at * l.free).toFixed(1)}px,0,0)`;
+      l.el.style.opacity = near.toFixed(3);
+      l.el.style.filter = near < 1 ? `blur(${((1 - near) * 11).toFixed(1)}px)` : "none";
+    }
+    for (const t of tracks) {
+      // The words, the light and the name in the glass follow the dots.
+      const now = t.list.includes(nearest) ? nearest : t.list.reduce((best, s) => (s.getBoundingClientRect().top < vh * 0.5 ? s : best), t.list[0]!);
+      if (lid)
+        for (const s of t.list) {
+          const r = s.getBoundingClientRect();
+          if (r.top < vh && r.bottom > 0) s.style.setProperty("--cut", `${Math.max(-60, lid - r.top).toFixed(1)}px`);
+        }
+      if (pictures.get(t) !== now.id) {
+        const back = t.list.indexOf(now) < t.list.findIndex((s) => s.id === pictures.get(t));
+        pictures.set(t, now.id);
+        write($("[data-word]", t.stage), now.dataset.name!, back, still);
+        t.stage.style.setProperty("--tint", now.style.getPropertyValue("--tint"));
+        // Without the dots the glass shows the picture itself; the copy needs ids of its own.
+        if (flat) $("[data-stage-picture]", t.el).innerHTML = $("[data-picture]", now).innerHTML.replace(/\b(light|bar)-agent/g, "$1-stage");
+        if (t.list.length > 1) mark(now.dataset.partOf ?? now.id);
+      }
+      if (t.list.length > 1) {
+        const r = t.el.getBoundingClientRect();
+        dock.toggleAttribute("data-in", r.top < vh * 0.45 && r.bottom > vh * 0.75);
+      }
+    }
+  }
+  function mark(id: string) {
+    current = id;
+    links.forEach((a) => (a.hash === `#${id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    slide(dock, links.find((a) => a.hash === `#${id}`));
+  }
+
+  let queued = 0;
+  const onScroll = () => {
+    if (!queued)
+      queued = requestAnimationFrame(() => {
+        queued = 0;
+        update();
+      });
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  let wait = 0;
+  new ResizeObserver(() => {
+    clearTimeout(wait);
+    wait = window.setTimeout(() => {
+      measure();
+      if (current) mark(current);
+      const tab = $("[data-tabs] [aria-selected=true]");
+      slide(tab.parentElement!, tab);
+    }, 90);
+  }).observe(document.body);
+  measure();
+  void document.fonts.ready.then(measure);
+  initTabs(still);
+
+  /* ------------------------------------------------------------------- the dots */
+  const plain = () => {
+    // No cloud: the dial is painted on a plain canvas, and the glass still needs its picture.
+    flat = true;
+    const paper = document.createElement("canvas");
+    paper.className = "paper";
+    paper.setAttribute("aria-hidden", "true");
+    $("[data-hero]").prepend(paper);
+    void document.fonts.ready.then(() => {
+      const dots = dial(innerWidth < 760);
+      ring.onTurn(() => paintDial(paper, ring.plane, dots));
+    });
+    pictures.forEach((_v, t) => pictures.set(t, ""));
+    update();
+  };
+  if (still) return plain();
+  const canvas = $<HTMLCanvasElement>("#ink");
+  void import("./cloud")
+    .then((m) => m.createCloud(canvas, specs))
+    .then((c) => {
+      if (!c) return plain();
+      cloud = c;
+      root.classList.add("dots");
+      ring.onTurn(() => c.turn());
+      measure();
+      const put = (e: { clientX: number; clientY: number }) => c.point(e.clientX, e.clientY, true);
+      const away = () => c.point(-9999, -9999, false);
+      addEventListener("pointermove", (e) => e.pointerType !== "touch" && put(e), { passive: true });
+      root.addEventListener("pointerleave", away);
+      addEventListener("click", (e) => !(e.target as Element).closest("a, button") && c.press(e.clientX, e.clientY));
+      // Touch events keep coming while the page is being scrolled; pointer events do not.
+      addEventListener("touchstart", (e) => put(e.touches[0]!), { passive: true });
+      addEventListener("touchmove", (e) => put(e.touches[0]!), { passive: true });
+      addEventListener("touchend", away, { passive: true });
+      addEventListener("touchcancel", away, { passive: true });
+    })
+    .catch(plain);
 }
 
-/** Eases the scene from one sky to the other. */
-export function tweenDay(to: number) {
-  gsap.to(state, { day: to, duration: state.moving ? 1.1 : 0, ease: "power2.inOut", overwrite: true });
+/** Write a name on the glass, letter by letter, while the last one lifts off. The full stop is a dot that hops along. */
+function write(box: HTMLElement, name: string, back: boolean, still: boolean) {
+  const old = $$(":scope > span", box);
+  if (old.at(-1)?.dataset.name === name) return;
+  const next = document.createElement("span");
+  next.dataset.name = name;
+  next.append(...[...name].map((c) => Object.assign(document.createElement("b"), { textContent: c === " " ? "\u00a0" : c })));
+  box.append(next);
+  const stop = box.querySelector("i") ?? box.appendChild(document.createElement("i"));
+  const x = next.offsetWidth;
+  if (still || !old.length || !old.at(-1)!.dataset.name) {
+    old.forEach((o) => o.remove());
+    gsap.set(stop, { x });
+    return;
+  }
+  const way = back ? -1 : 1;
+  for (const o of old) {
+    gsap.killTweensOf(o.children);
+    gsap.to(o.children, { yPercent: -70 * way, opacity: 0, filter: "blur(9px)", duration: 0.32, stagger: 0.018, ease: "power2.in", onComplete: () => o.remove() });
+  }
+  gsap.fromTo(
+    next.children,
+    { yPercent: 85 * way, rotationX: -70 * way, opacity: 0, filter: "blur(10px)" },
+    { yPercent: 0, rotationX: 0, opacity: 1, filter: "blur(0px)", duration: 0.75, stagger: 0.06, delay: 0.16, ease: "power3.out" },
+  );
+  gsap.to(stop, { x, duration: 0.5 + name.length * 0.06, delay: 0.12, ease: "power2.inOut", overwrite: true });
+  gsap.fromTo(stop, { y: 0 }, { keyframes: { y: [0, -16, 0, -6, 0] }, duration: 0.6, delay: 0.3 + name.length * 0.06, ease: "power1.inOut" });
+}
+
+/** Move the polished thumb of a glass switch under the chosen item. */
+function slide(box: HTMLElement, to?: HTMLElement) {
+  if (!to) return;
+  box.style.setProperty("--x", `${to.offsetLeft}px`);
+  box.style.setProperty("--w", `${to.offsetWidth}px`);
+}
+
+function initTabs(still: boolean) {
+  const list = $("[data-tabs]");
+  const tabs = $$<HTMLButtonElement>("[role=tab]", list);
+  const pick = (tab: HTMLButtonElement, focus = false) => {
+    if (tab.getAttribute("aria-selected") === "true") return;
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")!)!.toggleAttribute("data-on", on);
+    });
+    slide(list, tab);
+    if (focus) tab.focus();
+    if (still) return;
+    // The agent is put together again, part by part.
+    const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
+    gsap.fromTo($$(".goal > *", panel), { opacity: 0, y: 12, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.5, stagger: 0.06, ease: "power3.out", clearProps: "all" });
+    gsap.fromTo($$("[data-part]", panel), { opacity: 0, x: 46 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.07, ease: "power3.out", clearProps: "all" });
+  };
+  list.addEventListener("click", (e) => {
+    const t = (e.target as Element).closest<HTMLButtonElement>("[role=tab]");
+    if (t) pick(t);
+  });
+  list.addEventListener("keydown", (e) => {
+    const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    pick(tabs[(to + tabs.length) % tabs.length]!, true);
+  });
+  slide(list, tabs[0]);
+}
+
+/** The one arranged moment: the headline comes into focus as the ring opens around it. */
+function arrive(ring: ReturnType<typeof initRing>) {
+  void document.fonts.ready.then(() => {
+    root.dataset.lit = "";
+    const split = SplitText.create("[data-title]", { type: "words" });
+    gsap
+      .timeline({ defaults: { ease: "power3.out" }, onComplete: () => split.revert() })
+      .from(split.words, { opacity: 0, filter: "blur(14px)", y: 18, duration: 0.95, stagger: 0.055 }, 0.05)
+      .from(".hero .lead, .hero .row", { opacity: 0, y: 14, duration: 0.8, stagger: 0.1, clearProps: "all" }, 0.45)
+      .to(ring.state, { open: 1, duration: 1.7, ease: "expo.out" }, 0.1)
+      .to(ring.state, { show: 1, duration: 0.7, ease: "none" }, 0.1);
+  });
 }

@@ -1,49 +1,29 @@
 ---
-import { featured, services, site } from "../data/services";
+import { services, site } from "../data/services";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const href = (id: string, isFeatured: boolean) => (isFeatured ? `#${id}` : `#service-${id}`);
 ---
 
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="nav glass lit" data-lens>
+<header class="nav" data-lens>
   <a class="brand" href="#top" aria-label={`${site.name}, back to top`}>
-    <img src={`${base}assets/home/logo.webp`} width="34" height="34" alt="" />
+    <img src={`${base}assets/home/logo.webp`} width="32" height="32" alt="" />
     <span>{site.name}</span>
   </a>
-  <nav aria-label="Services">
-    {featured.map((s) => <a href={`#${s.id}`} data-nav={s.id}>{s.short}</a>)}
-    <a href="#more" data-nav="more">More</a>
-  </nav>
-  <div class="nav-end">
-    <button class="menu-btn" type="button" popovertarget="menu" aria-label="All services and settings">
-      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 7h14M3 13h14" /></svg>
-    </button>
-    <button class="sky" type="button" role="switch" aria-checked="false" aria-label="Night sky" data-sky-switch>
-      <span class="sky-orb"></span>
-    </button>
-    <a class="btn btn-raised" href="#contact">Start a project</a>
-  </div>
+  <button class="nav-link menu-btn" type="button" popovertarget="menu">Services
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+  </button>
+  <a class="nav-link wide" href="#agent-engineering">Agent engineering</a>
+  <a class="nav-link wide" href={site.travel.href}>{site.travel.name}</a>
+  <a class="btn btn-small btn-blue" href="#contact"><span>Start a project</span></a>
 </header>
 
-<div class="menu glass lit" id="menu" popover>
+<div class="menu" id="menu" popover>
   <ul>
-    {
-      services.map((s) => (
-        <li>
-          <a href={href(s.id, s.featured)}>
-            <span>{s.n}</span>
-            {s.name}
-          </a>
-        </li>
-      ))
-    }
-    <li>
-      <a href={site.travel.href}>
-        <span aria-hidden="true"></span>
-        {site.travel.name}
-      </a>
-    </li>
+    {services.map((s) => (
+      <li><a href={`#${s.id}`} style={`--tint:${s.tint}`}><i aria-hidden="true"></i>{s.name}</a></li>
+    ))}
+    <li><a href="#agent-engineering" style="--tint:#6f9bff"><i aria-hidden="true"></i>Agent engineering with Claude</a></li>
+    <li><a href={site.travel.href} style="--tint:#c3cbdb"><i aria-hidden="true"></i>{site.travel.name}</a></li>
   </ul>
-  <button class="btn btn-glass" type="button" aria-pressed="false" data-motion-toggle>Pause motion</button>
 </div>

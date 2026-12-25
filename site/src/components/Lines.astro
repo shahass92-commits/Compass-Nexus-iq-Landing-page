@@ -1,0 +1,11 @@
+---
+/** Words cut into lines that drift past each other with the scroll. Without scripts they are simply indented. */
+interface Props {
+  lines: string[];
+  /** Where each line starts, 0 (left) to 1 (right), as a pattern that repeats. */
+  indent?: number[];
+}
+const { lines, indent = [0, 0.34, 0.1, 0.24] } = Astro.props;
+---
+
+{lines.map((l, i) => <><span class="line" data-line style={`--at:${indent[i % indent.length]}`}>{l}</span>{" "}</>)}

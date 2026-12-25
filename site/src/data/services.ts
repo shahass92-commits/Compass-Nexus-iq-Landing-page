@@ -1,11 +1,11 @@
 /**
- * The one place to change what the page offers.
+ * The one place to change what the page offers. Edit names and text freely:
+ * the navigation, the service scenes and the footer are made from this list,
+ * in this order.
  *
- * - Edit names and text freely; the navigation, sections, planets' labels and
- *   footer are all generated from this list.
- * - `featured: true` gives a service its own full-screen scene. Every other
- *   service shares the "four in one view" scene, which is laid out for four.
- * - Array order is page order. `n` is only the printed number.
+ * `picture` is the object the dots draw for a service; `card` is another shot of
+ * it for the glass card in the hero. The objects are modelled and photographed
+ * in bake/ (see the README).
  */
 export interface Item {
   name: string;
@@ -13,38 +13,31 @@ export interface Item {
 }
 
 export interface Service {
-  /** Section anchor and the key that ties a service to its planet. */
-  id: ServiceId;
-  n: string;
+  /** Section anchor. */
+  id: string;
   name: string;
-  /** Short form for navigation and planet labels. */
+  /** Short form for the switcher under the glass. */
   short: string;
-  /** Heading of the scene, when it should differ from `name`. */
-  title?: string;
+  /** Heading of the scene, cut where its lines should break. */
+  title: string[];
   lead: string;
   items: Item[];
-  featured: boolean;
+  picture: string;
+  card?: string;
+  /** Colour of the light behind the glass. */
+  tint: string;
 }
-
-export type ServiceId =
-  | "ai-agents"
-  | "saas"
-  | "mobile"
-  | "immersive"
-  | "web"
-  | "design"
-  | "data"
-  | "cloud";
 
 export const services: Service[] = [
   {
     id: "ai-agents",
-    n: "01",
     name: "AI Agents & Automation",
     short: "AI agents",
-    title: "Custom AI Agents & Agentic Engineering",
+    title: ["Custom AI Agents", "& Agentic", "Engineering"],
     lead: "Software that takes a goal, works out the steps and carries them through, inside the tools your team already uses.",
-    featured: true,
+    picture: "agent",
+    card: "agent-card",
+    tint: "#5aa2ff",
     items: [
       {
         name: "Custom AI Agents",
@@ -66,11 +59,12 @@ export const services: Service[] = [
   },
   {
     id: "saas",
-    n: "02",
     name: "SaaS & Product Engineering",
     short: "SaaS",
-    lead: "Products people log in to every day: one core, with each module in its own orbit around it.",
-    featured: true,
+    title: ["SaaS & Product", "Engineering"],
+    lead: "Products people log in to every day: one core, with every module built around it.",
+    picture: "desk",
+    tint: "#6f9bff",
     items: [
       { name: "Custom SaaS Platforms", text: "Multi-tenant products, from first release to scale." },
       { name: "Enterprise Software", text: "Built around how your organisation already works." },
@@ -81,11 +75,12 @@ export const services: Service[] = [
   },
   {
     id: "mobile",
-    n: "03",
     name: "Mobile App Development",
     short: "Mobile",
+    title: ["Mobile App", "Development"],
     lead: "Apps that feel at home on the phone they run on, and keep working when the signal does not.",
-    featured: true,
+    picture: "phone",
+    tint: "#a07bff",
     items: [
       { name: "Native iOS", text: "Swift and SwiftUI, for iPhone and iPad." },
       { name: "Android", text: "Kotlin and Jetpack Compose, across screen sizes." },
@@ -95,11 +90,12 @@ export const services: Service[] = [
   },
   {
     id: "immersive",
-    n: "05",
     name: "3D & Immersive Technologies",
     short: "3D",
-    lead: "Real things, rebuilt as models you can open, turn and test. Scroll to take this planet apart.",
-    featured: true,
+    title: ["3D & Immersive", "Technologies"],
+    lead: "Real things, rebuilt as models you can open, turn and test.",
+    picture: "headset",
+    tint: "#ff9d63",
     items: [
       { name: "3D Modelling", text: "Clean geometry, ready for screen or production." },
       { name: "Photorealistic Rendering", text: "Light and materials that hold up close." },
@@ -110,11 +106,12 @@ export const services: Service[] = [
   },
   {
     id: "web",
-    n: "04",
     name: "Web & Digital Experiences",
     short: "Web",
+    title: ["Web & Digital", "Experiences"],
     lead: "Sites and web apps people remember, like the one you are scrolling.",
-    featured: false,
+    picture: "globe",
+    tint: "#4b9bff",
     items: [
       { name: "Premium Websites", text: "" },
       { name: "Web Applications", text: "" },
@@ -125,11 +122,12 @@ export const services: Service[] = [
   },
   {
     id: "design",
-    n: "06",
     name: "Design & Creative Intelligence",
     short: "Design",
+    title: ["Design & Creative", "Intelligence"],
     lead: "How it looks, how it moves and how it explains itself.",
-    featured: false,
+    picture: "bloom",
+    tint: "#ff7fae",
     items: [
       { name: "UI/UX Design", text: "" },
       { name: "Brand Identity", text: "" },
@@ -140,11 +138,12 @@ export const services: Service[] = [
   },
   {
     id: "data",
-    n: "07",
     name: "Data & AI Intelligence",
     short: "Data",
+    title: ["Data & AI", "Intelligence"],
     lead: "Your own data, turned into answers your team can act on.",
-    featured: false,
+    picture: "chart",
+    tint: "#ff8c9b",
     items: [
       { name: "Predictive Analytics", text: "" },
       { name: "AI-powered Dashboards", text: "" },
@@ -155,11 +154,12 @@ export const services: Service[] = [
   },
   {
     id: "cloud",
-    n: "08",
     name: "Cloud & System Integration",
     short: "Cloud",
+    title: ["Cloud & System", "Integration"],
     lead: "The ground everything else stands on, connected and guarded.",
-    featured: false,
+    picture: "cloud",
+    tint: "#79c1ff",
     items: [
       { name: "Cloud Infrastructure", text: "" },
       { name: "API Development", text: "" },
@@ -171,15 +171,67 @@ export const services: Service[] = [
   },
 ];
 
-export const featured = services.filter((s) => s.featured);
-export const shared = services.filter((s) => !s.featured);
+/**
+ * The second section. Each group is read as one thought; each string is a line,
+ * and the lines drift past one another as the page moves.
+ */
+export const letters: string[][] = [
+  ["It starts with a question", "nobody has had time to answer."],
+  ["A form filled in twice.", "A report that waits for Monday.", "An idea still on paper."],
+  ["We give it intelligence,", "so the work can think ahead."],
+  ["We give it design,", "so people know what to do."],
+  ["We give it engineering,", "so it holds when it counts."],
+  ["You bring the destination.", "We build the way there."],
+];
 
-/** The dot section: one line per shape, in the order the dots take them. */
-export const steps = [
-  { title: "Pick a direction", text: "One goal, agreed before anything is built." },
-  { title: "Open up the options", text: "Ideas, data and users, laid out where everyone can see them." },
-  { title: "Bring it together", text: "Design, models and code become one product." },
-  { title: "Send it out", text: "Deployed, and in the hands of the people it was made for." },
+/** Example agents, and the features of Claude each would be built from. */
+export interface Job {
+  id: string;
+  name: string;
+  short: string;
+  goal: string;
+  parts: { feature: string; use: string }[];
+}
+export const jobs: Job[] = [
+  {
+    id: "support",
+    name: "Customer support",
+    short: "Support",
+    goal: "Answer every customer message, and hand the hard ones to a person.",
+    parts: [
+      { feature: "Agent Skills", use: "Your tone, your return rules and your templates, written once and opened when a message needs them." },
+      { feature: "MCP", use: "Looks up the order in your shop and your CRM, through connections you control." },
+      { feature: "Memory", use: "Knows what was promised to this customer last time." },
+      { feature: "Structured outputs", use: "Files the ticket in the exact fields your helpdesk expects." },
+      { feature: "Tool approvals", use: "A refund waits until someone on your team approves it." },
+    ],
+  },
+  {
+    id: "accounts",
+    name: "Accounts",
+    short: "Accounts",
+    goal: "Match each invoice to its order and point out what does not add up.",
+    parts: [
+      { feature: "PDF reading", use: "Reads the invoice as it arrived, tables and stamps included." },
+      { feature: "Tool use", use: "Opens the matching order in your ERP and compares the two." },
+      { feature: "Code execution", use: "Does the sums in code, so the totals are calculated and not guessed." },
+      { feature: "Scheduled runs", use: "Works through the pile every night, ready for the morning." },
+      { feature: "Tool approvals", use: "Nothing is paid before your accountant says so." },
+    ],
+  },
+  {
+    id: "research",
+    name: "Market research",
+    short: "Research",
+    goal: "Follow your market all week and brief the team on Monday.",
+    parts: [
+      { feature: "Multi-agent", use: "One agent follows each competitor, and a lead agent merges what they find." },
+      { feature: "Web search", use: "Reads current pages and keeps the source beside every claim." },
+      { feature: "Memory", use: "Reports what changed since last week and skips what you already know." },
+      { feature: "Outcomes", use: "Checks the brief against your own checklist, and rewrites it until it passes." },
+      { feature: "Tool approvals", use: "The brief reaches one person first, then the team." },
+    ],
+  },
 ];
 
 export const site = {
