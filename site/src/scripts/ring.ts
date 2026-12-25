@@ -127,7 +127,19 @@ export function initRing(still: boolean) {
   addEventListener("resize", size);
   size();
   void document.fonts.ready.then(size);
-  if (still) pause.hidden = true;
+  if (still) {
+    // The device asks for less motion. The button offers it all the same.
+    pause.setAttribute("aria-pressed", "true");
+    pause.setAttribute("aria-label", "Play the animations");
+    pause.addEventListener("click", () => {
+      try {
+        localStorage.setItem("motion", "on");
+      } catch {
+        return;
+      }
+      location.reload();
+    });
+  }
   new IntersectionObserver(([e]) => (seen = e!.isIntersecting)).observe(hero);
 
   gsap.ticker.add((_t, ms) => {
@@ -195,7 +207,7 @@ export function initRing(still: boolean) {
   addEventListener("pointercancel", drop);
   ring.addEventListener("click", (e) => moved > 8 && e.preventDefault(), true);
 
-  pause.addEventListener("click", () => {
+  if (!still) pause.addEventListener("click", () => {
     halted = !halted;
     throwing = 0;
     pause.setAttribute("aria-pressed", String(halted));

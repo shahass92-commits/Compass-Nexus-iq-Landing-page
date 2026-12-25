@@ -50,7 +50,8 @@ How it moves:
   share one sheet of glass that stays in place: it stands beside the words, or above them on a phone, and the name of
   the service is written on it letter by letter.
 
-With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still.
+With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still. On a device that asks for
+less motion the button in the hero starts it all the same, and the browser remembers that choice.
 
 The pictures are our own 3D models, built and lit in Blender without opening it:
 
