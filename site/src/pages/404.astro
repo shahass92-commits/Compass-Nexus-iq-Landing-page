@@ -1,0 +1,9 @@
+---
+import Plain from "../components/Plain.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<Plain title="Page not found" hidden>
+  <p class="lead">There is nothing at this address. It may have moved when the site was rebuilt.</p>
+  <div class="row"><a class="btn btn-blue" href={base}><span>Go to the home page</span></a></div>
+</Plain>

@@ -1,0 +1,27 @@
+---
+import Plain from "../components/Plain.astro";
+import { site } from "../data/services";
+---
+
+<Plain title="Privacy" description={`What the ${site.name} website keeps about its visitors, and what happens when you write to us.`}>
+  <p class="lead">This website is made to be read. It does not ask who you are.</p>
+  <h2>What the site keeps</h2>
+  <p>
+    There are no forms, no accounts, no adverts and no visitor tracking on this site, and it sets no cookies. Fonts, pictures and
+    scripts all come from this site itself.
+  </p>
+  <p>
+    The Travel &amp; Mobility page remembers in your own browser whether you chose the day or the night view. That choice stays on
+    your device, and you can clear it in your browser's settings.
+  </p>
+  <h2>Hosting</h2>
+  <p>To send you a page, the company that hosts this site receives your IP address and the name of the page, as every web host does.</p>
+  <h2>When you write to us</h2>
+  <p>
+    If you email us, we receive your address and whatever you choose to write, and we use them to answer you. To have a message
+    deleted, write to the same address.
+  </p>
+  <h2>Contact</h2>
+  <p>{site.name}, {site.place}<br /><a href={`mailto:${site.email}`}>{site.email}</a></p>
+  <p class="dim">In effect from 1 January 2027.</p>
+</Plain>

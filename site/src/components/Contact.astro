@@ -1,7 +1,6 @@
 ---
 import { services, site } from "../data/services";
 import Picture from "./Picture.astro";
-const year = new Date().getFullYear();
 ---
 
 <section class="contact" id="contact" aria-labelledby="contact-t">
@@ -20,11 +19,13 @@ const year = new Date().getFullYear();
     <ul>
       {services.map((s) => <li><a href={`#${s.id}`}>{s.name}</a></li>)}
       <li><a href="#agent-engineering">Agent engineering with Claude</a></li>
+      <li><a href={site.beyond.href}>{site.beyond.name}</a></li>
       <li><a href={site.travel.href}>{site.travel.name}</a></li>
+      <li><a href={site.privacy.href}>{site.privacy.name}</a></li>
     </ul>
   </nav>
   <p>{site.place}</p>
-  <p>© {year} {site.name}</p>
+  <p>© {site.year} {site.name}</p>
   <!-- The name, set in dots. The words are real text that turns clear once the dots are drawn. -->
   <div class="matrix" data-stop="text" aria-hidden="true"><span>COMPASS</span> <span>NEXUS iQ</span></div>
 </footer>

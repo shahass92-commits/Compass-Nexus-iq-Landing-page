@@ -181,6 +181,56 @@ export const letters: string[][] = [
   ["You bring the destination.", "We build the way there."],
 ];
 
+/**
+ * What the company does beyond software, in the order the company names it.
+ * `state` says how far each one is, so a plan is never read as a finished thing.
+ */
+export interface Field {
+  id: string;
+  name: string;
+  state: string;
+  text: string;
+  /** File in public/assets/home/fields/. */
+  picture: string;
+  tint: string;
+  link?: { text: string; href: string };
+}
+export const fields: Field[] = [
+  {
+    id: "mobility",
+    name: "Mobility",
+    state: "On the road",
+    text: "Employee shifts, airport runs and seaport crew transfers across the Technopark corridor, with electric vehicles in the fleet.",
+    picture: "route",
+    tint: "#5aa2ff",
+    link: { text: "See Travel & Mobility", href: "mobility/" },
+  },
+  {
+    id: "power",
+    name: "Power",
+    state: "Planned",
+    text: "Solar, storage and EV charging as one system, from the panel to the plug, at home and at the station.",
+    picture: "solar",
+    tint: "#ffb648",
+  },
+  {
+    id: "logistics",
+    name: "Logistics",
+    state: "Concept",
+    text: "An electric mini van that carries its own drone, with every turn of the route tracked.",
+    picture: "van",
+    tint: "#79c1ff",
+  },
+  {
+    id: "vehicles",
+    name: "Future iQ Vehicle Production Research",
+    state: "Research",
+    text: "The iQ i24 series in two sizes, four seats and seven, designed around a battery of blocks that can be changed one by one.",
+    picture: "platform",
+    tint: "#a07bff",
+  },
+];
+
 /** Example agents, and the features of Claude each would be built from. */
 export interface Job {
   id: string;
@@ -236,8 +286,12 @@ export const site = {
   title: "Compass Nexus iQ | AI & Digital Engineering",
   description:
     "Engineering the next dimension of intelligence. From autonomous AI agents to immersive digital experiences, we design, build and deploy intelligent technology.",
-  email: "access@compassnexusiq.com",
+  email: "navigate@compassnai.com",
   place: "Technopark, Thiruvananthapuram, Kerala",
+  /** Year in the footer: the site opens on 1 January 2027. */
+  year: 2027,
   /** The travel page, which was the home page before this one. */
   travel: { name: "Travel & Mobility", href: "mobility/" },
+  beyond: { name: "Mobility, Power & Logistics", href: "#beyond" },
+  privacy: { name: "Privacy", href: "privacy/" },
 };

@@ -1,10 +1,11 @@
 # Compass Nexus iQ
 
-The public website for Compass Nexus iQ, Thiruvananthapuram. Two pages:
+The public website for Compass Nexus iQ, Thiruvananthapuram. Three pages, and one for wrong addresses (`404.html`):
 
 | Address | Page | Source |
 | --- | --- | --- |
 | `/` | AI & Digital Engineering: eight services and how we engineer agents with Claude | `site/` (Astro, GSAP, three.js) |
+| `/privacy/` | What the site keeps about visitors | `site/src/pages/privacy.astro` |
 | `/mobility/` | Intelligent Navigation: Compass Travel & Transportation, Opus 5.5 Special Edition | `mobility/index.html`, `assets/css/`, `assets/js/` |
 
 The host serves this repository as plain files, with no build step, backend or
@@ -21,14 +22,16 @@ Any static file server works.
 
 ## Change the home page
 
-Services, the drifting lines of the second section, the example agents and the
-contact details are in `site/src/data/services.ts`.
+Services, the drifting lines of the second section, the example agents, the fields
+beyond software (Mobility, Power, Logistics, vehicle research) and the contact
+details are in `site/src/data/services.ts`. The pictures of those fields are in
+`site/public/assets/home/fields/`.
 
 ```bash
 cd site
 npm install
 npm run dev          # live preview
-npm run build:root   # writes ../index.html and ../assets/home/
+npm run build:root   # writes ../index.html, ../privacy/, ../404.html and ../assets/home/
 ```
 
 Commit the source together with `index.html` and `assets/home/`. Do not edit

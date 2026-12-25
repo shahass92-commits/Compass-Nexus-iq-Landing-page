@@ -24,6 +24,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <li><a href={`#${s.id}`} style={`--tint:${s.tint}`}><i aria-hidden="true"></i>{s.name}</a></li>
     ))}
     <li><a href="#agent-engineering" style="--tint:#6f9bff"><i aria-hidden="true"></i>Agent engineering with Claude</a></li>
+    <li><a href={site.beyond.href} style="--tint:#ffb648"><i aria-hidden="true"></i>{site.beyond.name}</a></li>
     <li><a href={site.travel.href} style="--tint:#c3cbdb"><i aria-hidden="true"></i>{site.travel.name}</a></li>
   </ul>
 </div>

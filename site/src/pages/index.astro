@@ -5,6 +5,7 @@ import Hero from "../components/Hero.astro";
 import Letters from "../components/Letters.astro";
 import Track from "../components/Track.astro";
 import Agents from "../components/Agents.astro";
+import Fields from "../components/Fields.astro";
 import Contact from "../components/Contact.astro";
 import { services } from "../data/services";
 const [agents, ...rest] = services;
@@ -27,6 +28,7 @@ const [agents, ...rest] = services;
         {services.map((s) => <a href={`#${s.id}`}>{s.short}</a>)}
       </nav>
     </section>
+    <Fields />
     <Contact />
   </main>
   <script>
