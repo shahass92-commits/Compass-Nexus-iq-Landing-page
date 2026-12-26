@@ -502,8 +502,8 @@
     chargePct.textContent = pctVal;
     chargeFill.style.width = pctVal + "%";
     chargeStatus.textContent = lit >= 12
-      ? "Fully powered · 12 / 12 bays"
-      : (lit > 0 ? "Charging · " + lit + " / 12 bays" : "Standby · 0 / 12 bays");
+      ? "Full plan · 12 / 12 bays"
+      : "Preview · " + lit + " / 12 bays";
     chargeFinal.classList.toggle("is-on", lit >= 12);
   }
 

@@ -893,7 +893,7 @@ picture { display: contents; }
   color: var(--ink-faint);
   margin-top: 4px;
 }
-.bay-state::after { content: "Standby"; }
+.bay-state::after { content: "Planned"; }
 .bay.is-on {
   border-color: rgba(79, 227, 160, 0.5);
   background: linear-gradient(168deg, rgba(79, 227, 160, 0.15), rgba(79, 227, 160, 0.03) 60%);
@@ -904,7 +904,7 @@ picture { display: contents; }
 }
 .bay.is-on .bay-dot { background: #4fe3a0; box-shadow: 0 0 10px rgba(79, 227, 160, 0.9); }
 .bay.is-on .bay-kw { color: #4fe3a0; }
-.bay.is-on .bay-state::after { content: "Energized"; color: #4fe3a0; }
+.bay.is-on .bay-state::after { color: #4fe3a0; }
 .charge-final {
   font-family: var(--mono);
   font-size: 11px;
