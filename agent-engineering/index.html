@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Engineering | Compass Nexus iQ</title>
+    <meta name="description" content="How Compass Nexus iQ engineers an AI agent with Claude: the tools it may use, the rules it follows, what it remembers and the moment a person decides." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Agent Engineering | Compass Nexus iQ" />
+    <meta property="og:description" content="How an AI agent is engineered with Claude, taken apart and put together in front of you." />
+    <link rel="canonical" href="https://www.compassnai.com/agent-engineering/" />
+    <meta property="og:url" content="https://www.compassnai.com/agent-engineering/" />
+    <meta property="og:site_name" content="Compass Nexus iQ" />
+    <meta property="og:image" content="https://www.compassnai.com/agent-engineering/img/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A white robot in a dark jacket taken apart, with its pieces standing in the air around it" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./img/favicon-32.png" />
+    <link rel="apple-touch-icon" href="./img/apple-touch-icon.png" />
+    <link rel="preload" href="./fonts/libertinus-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./page.css" />
+    <script>
+      // Before the first paint: the film is laid out only where it can play. Everywhere else the page is a plain one with pictures.
+      (function () {
+        var root = document.documentElement, gl = null;
+        root.classList.add("js");
+        try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) {}
+        if (gl && !matchMedia("(prefers-reduced-motion: reduce)").matches) root.classList.add("film");
+        if (gl) { var lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext(); }
+        addEventListener("load", function () { setTimeout(function () { if (!window.pageReady) root.classList.remove("film", "js"); }, 6000); });
+      })();
+    </script>
+    <script type="importmap">
+      { "imports": { "three": "./js/three/three.module.js", "three/addons/": "./js/three/addons/" } }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <a class="brand" href="../" aria-label="Compass Nexus iQ, home page"><img src="./img/logo.webp" width="32" height="32" alt="" /><span>Compass Nexus iQ</span></a>
+      <a class="nav-link wide" href="#goal">How it works</a>
+      <a class="nav-link wide" href="#jobs">Example jobs</a>
+      <a class="nav-link wide" href="#kinds">Kinds of agent</a>
+      <a class="btn btn-small btn-blue" href="#contact"><span>Start a project</span></a>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div class="live" data-live>
+        <div class="stage" data-stage aria-hidden="true">
+          <div class="aura"></div>
+          <canvas data-canvas data-model="./model/agent.json" data-bytes="2507442" data-ao="./model/ao-body.webp ./model/ao-tools.webp ./model/ao-alone.webp"></canvas>
+          <div class="tags" data-tags></div>
+          <p class="wait" data-wait></p>
+        </div>
+
+        <div class="over">
+          <div class="reel" data-reel>
+            <div class="pin">
+              <section class="step hero" id="top" data-step data-tint="#5aa2ff" data-on>
+                <div class="words">
+                  <h1 class="head" data-head>Agents, engineered <span class="keep">with Claude.</span></h1>
+                  <p class="lead" data-rise>Claude, the AI model made by Anthropic, does the thinking. We engineer what surrounds it: the tools it may use, the rules it follows and the moment a person decides.</p>
+                  <div class="row" data-rise>
+                    <a class="btn btn-blue" href="#contact"><span>Start a project</span></a>
+                    <a class="btn more" href="#goal"><span>See how it works</span></a>
+                  </div>
+                </div>
+                <figure><img src="./img/0-agent.webp" width="880" height="880" alt="A small white robot with a dark face of green lamps, a compass on its ear and a white jacket with the iQ sign" fetchpriority="high" /></figure>
+              </section>
+
+              <section class="step" id="goal" data-step data-tint="#7fb0ff">
+                <div class="words">
+                  <h2 class="head" data-head>An agent takes a goal and sees <span class="keep">it through.</span></h2>
+                  <p class="lead" data-rise>It works out the steps and carries them through, inside the tools your team already uses.</p>
+                  <ol class="loop" data-rise><li>Goal</li><li>Plan</li><li>Act</li><li>Check</li><li>Ask</li><li>Done</li></ol>
+                </div>
+                <figure><img src="./img/1-loop.webp" width="880" height="880" loading="lazy" alt="The robot in the middle of a ring with six stops, and an orange ball on its way round" /></figure>
+              </section>
+
+              <section class="step" id="parts" data-step data-tint="#9db8ff">
+                <div class="words">
+                  <h2 class="head" data-head>Four parts make <span class="keep">one agent.</span></h2>
+                  <p class="lead" data-rise>A mind, tools, rules and a memory, all built around one job. The last word stays with a person.</p>
+                  <div class="pull" data-rise>
+                    <label for="pull">Take it apart, or drag it to turn it</label>
+                    <input type="range" id="pull" min="0" max="100" value="100" aria-valuetext="Taken apart" data-pull />
+                    <p aria-hidden="true"><span>Whole</span><span>Apart</span></p>
+                  </div>
+                </div>
+                <figure><img src="./img/2-parts.webp" width="880" height="880" loading="lazy" alt="The robot taken apart into 33 pieces: an open helmet with a lit core rising from it, a jacket in two halves around a white frame with an orange ball, sleeves, hands, legs, shoes and a pack with coloured records" /></figure>
+              </section>
+
+              <section class="step" id="mind" data-step data-tint="#3fd6b0">
+                <div class="words">
+                  <h2 class="head" data-head>Claude does <span class="keep">the thinking.</span></h2>
+                  <p class="lead" data-rise>It reads the goal, works out the steps and picks the right tool for each one.</p>
+                </div>
+                <figure><img src="./img/3-mind.webp" width="880" height="880" loading="lazy" alt="The head of the robot, opened: a lit blue core rises from the helmet between its two shells" /></figure>
+              </section>
+
+              <section class="step" id="tools" data-step data-tint="#ff9d85">
+                <div class="words">
+                  <h2 class="head" data-head>It works in <span class="keep">your tools.</span></h2>
+                  <p class="lead" data-rise>It looks up the order in your shop and your CRM, through connections you control.</p>
+                  <ul class="terms" data-rise aria-label="Features of Claude used here"><li>MCP</li><li>Tool use</li><li>Web search</li></ul>
+                </div>
+                <figure><img src="./img/4-tools.webp" width="880" height="880" loading="lazy" alt="The robot's two arms around a plug, with a globe under a magnifying glass and a spanner" /></figure>
+              </section>
+
+              <section class="step" id="rules" data-step data-tint="#6f9bff">
+                <div class="words">
+                  <h2 class="head" data-head>It follows <span class="keep">your rules.</span></h2>
+                  <p class="lead" data-rise>Your tone, your return rules and your templates, written once and opened when a message needs them.</p>
+                  <ul class="terms" data-rise aria-label="Feature of Claude used here"><li>Agent Skills</li></ul>
+                </div>
+                <figure><img src="./img/5-rules.webp" width="880" height="880" loading="lazy" alt="The robot's white iQ jacket beside a blue rule book with coloured tabs" /></figure>
+              </section>
+
+              <section class="step" id="memory" data-step data-tint="#a07bff">
+                <div class="words">
+                  <h2 class="head" data-head>It remembers what <span class="keep">was promised.</span></h2>
+                  <p class="lead" data-rise>The next time a customer writes, it knows what you told them last time.</p>
+                  <ul class="terms" data-rise aria-label="Feature of Claude used here"><li>Memory</li></ul>
+                </div>
+                <figure><img src="./img/6-memory.webp" width="880" height="880" loading="lazy" alt="The pack from the robot's back, with five coloured records in it and one sliding out" /></figure>
+              </section>
+
+              <section class="step" id="build" data-step data-hold="1" data-tint="#7fb0ff">
+                <div class="words">
+                  <h2 class="head" data-head>Then it is built, <span class="keep">part by part.</span></h2>
+                  <p class="lead" data-rise>First the job. Then the tools it may use, the rules it follows, what it remembers and the mind that runs it.</p>
+                  <ol class="made" data-rise data-made><li data-of="Core">Job</li><li data-of="Hand_L">Tools</li><li data-of="Sign">Rules</li><li data-of="Pack">Memory</li><li data-of="Crown">Mind</li></ol>
+                  <p class="count" data-rise data-count><b>33</b> of 33 pieces in place</p>
+                </div>
+                <figure><img src="./img/7-build.webp" width="880" height="880" loading="lazy" alt="The robot half built: legs, arms and jacket are in place, and the sign, the pack and the pieces of the head are on their way" /></figure>
+              </section>
+
+              <section class="step" id="approval" data-step data-tint="#ffb648">
+                <div class="words">
+                  <h2 class="head" data-head>And a person decides.</h2>
+                  <p class="lead" data-rise>A refund waits until someone on your team approves it. Here, that is you.</p>
+                  <div class="row ask" data-rise>
+                    <button class="btn btn-blue" type="button" data-answer="yes"><span>Approve</span></button>
+                    <button class="btn" type="button" data-answer="no"><span>Send it back</span></button>
+                  </div>
+                  <p class="said" role="status" data-said>The agent is waiting for your answer.</p>
+                </div>
+                <figure><img src="./img/7-ask.webp" width="880" height="880" loading="lazy" alt="The robot holding out a request, beside a large blue button" /></figure>
+              </section>
+            </div>
+          </div>
+
+          <section class="bench" id="jobs" data-bench aria-labelledby="jobs-t">
+            <div class="lid" aria-hidden="true"></div>
+            <div class="bench-in">
+              <h2 class="head" id="jobs-t" data-bench-head>Another job, another set <span class="keep">of parts.</span></h2>
+              <p class="lead" id="jobs-l">Three example jobs. Pick one to see how its agent would be built.</p>
+              <div class="switch" role="tablist" aria-labelledby="jobs-l" data-tabs>
+                <b aria-hidden="true"></b>
+                <button role="tab" type="button" id="tab-support" aria-controls="job-support" aria-selected="true">Support</button>
+                <button role="tab" type="button" id="tab-accounts" aria-controls="job-accounts" aria-selected="false" tabindex="-1">Accounts</button>
+                <button role="tab" type="button" id="tab-research" aria-controls="job-research" aria-selected="false" tabindex="-1">Research</button>
+              </div>
+
+              <div class="job" role="tabpanel" id="job-support" aria-labelledby="tab-support" data-on>
+                <figure><img src="./img/8-support.webp" width="880" height="880" loading="lazy" alt="The robot with a rule book, a plug, three records, a form and a button around it" /></figure>
+                <h3 class="sr">Customer support agent</h3>
+                <p class="goal">Answer every customer message, and hand the hard ones to a person.</p>
+                <dl>
+                  <div data-part="Skills"><dt>Agent Skills</dt><dd>Your tone, your return rules and your templates, written once and opened when a message needs them.</dd></div>
+                  <div data-part="MCP"><dt>MCP</dt><dd>Looks up the order in your shop and your CRM, through connections you control.</dd></div>
+                  <div data-part="Memory"><dt>Memory</dt><dd>Knows what was promised to this customer last time.</dd></div>
+                  <div data-part="Fields"><dt>Structured outputs</dt><dd>Files the ticket in the exact fields your helpdesk expects.</dd></div>
+                  <div data-part="Approve"><dt>Tool approvals</dt><dd>A refund waits until someone on your team approves it.</dd></div>
+                </dl>
+              </div>
+              <div class="job" role="tabpanel" id="job-accounts" aria-labelledby="tab-accounts">
+                <figure><img src="./img/8-accounts.webp" width="880" height="880" loading="lazy" alt="The robot with an invoice, a spanner, a code window, a clock and a button around it" /></figure>
+                <h3 class="sr">Accounts agent</h3>
+                <p class="goal">Match each invoice to its order and point out what does not add up.</p>
+                <dl>
+                  <div data-part="PDF"><dt>PDF reading</dt><dd>Reads the invoice as it arrived, tables and stamps included.</dd></div>
+                  <div data-part="Tool"><dt>Tool use</dt><dd>Opens the matching order in your ERP and compares the two.</dd></div>
+                  <div data-part="Code"><dt>Code execution</dt><dd>Does the sums in code, so the totals are calculated and not guessed.</dd></div>
+                  <div data-part="Clock"><dt>Scheduled runs</dt><dd>Works through the pile every night, ready for the morning.</dd></div>
+                  <div data-part="Approve"><dt>Tool approvals</dt><dd>Nothing is paid before your accountant says so.</dd></div>
+                </dl>
+              </div>
+              <div class="job" role="tabpanel" id="job-research" aria-labelledby="tab-research">
+                <figure><img src="./img/8-research.webp" width="880" height="880" loading="lazy" alt="The robot with three small robot heads, a globe, three records, a checklist and a button around it" /></figure>
+                <h3 class="sr">Market research agent</h3>
+                <p class="goal">Follow your market all week and brief the team on Monday.</p>
+                <dl>
+                  <div data-part="Team"><dt>Multi-agent</dt><dd>One agent follows each competitor, and a lead agent merges what they find.</dd></div>
+                  <div data-part="Search"><dt>Web search</dt><dd>Reads current pages and keeps the source beside every claim.</dd></div>
+                  <div data-part="Memory"><dt>Memory</dt><dd>Reports what changed since last week and skips what you already know.</dd></div>
+                  <div data-part="Check"><dt>Outcomes</dt><dd>Checks the brief against your own checklist, and rewrites it until it passes.</dd></div>
+                  <div data-part="Approve"><dt>Tool approvals</dt><dd>The brief reaches one person first, then the team.</dd></div>
+                </dl>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="kinds" id="kinds" aria-labelledby="kinds-t">
+        <h2 class="head" id="kinds-t" data-letters>One agent, or a <span class="keep">whole team.</span></h2>
+        <ul>
+          <li data-up>
+            <figure class="frame" style="--tint: #5aa2ff"><i class="aura"></i><img src="./img/kind-custom.webp" width="1056" height="788" loading="lazy" alt="A robot holding a finished sheet, with a rule book on one side and a button on the other" /><i class="rim"></i></figure>
+            <h3>Custom AI Agents</h3>
+            <p>One agent built around one job, with your data, your rules and a clear point where a person signs off.</p>
+          </li>
+          <li data-up>
+            <figure class="frame" style="--tint: #ffb648"><i class="aura"></i><img src="./img/kind-autonomous.webp" width="1056" height="788" loading="lazy" alt="A robot beside a large blue clock" /><i class="rim"></i></figure>
+            <h3>Autonomous Agents</h3>
+            <p>Agents that keep watch, decide when to act and log what they did, without waiting for a prompt.</p>
+          </li>
+          <li data-up>
+            <figure class="frame" style="--tint: #a07bff"><i class="aura"></i><img src="./img/kind-team.webp" width="1056" height="788" loading="lazy" alt="Four robots in a row, each with its own tool, passing work along" /><i class="rim"></i></figure>
+            <h3>Multi-Agent Systems</h3>
+            <p>A planner, a researcher, a builder and a reviewer passing work between them and checking each other.</p>
+          </li>
+          <li data-up>
+            <figure class="frame" style="--tint: #3fd6b0"><i class="aura"></i><img src="./img/kind-flow.webp" width="1056" height="788" loading="lazy" alt="A robot at a moving belt: requests come in on the left, finished records leave on the right" /><i class="rim"></i></figure>
+            <h3>Intelligent Workflow Automation</h3>
+            <p>Whole processes, from the incoming request to the finished record, running end to end.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="contact" id="contact" aria-labelledby="contact-t">
+        <h2 class="head" id="contact-t" data-letters>Tell us what you want <span class="keep">to build.</span></h2>
+        <p class="lead" data-up>A few lines are enough: what it should do, who will use it and when you need it.</p>
+        <div class="row" data-up>
+          <a class="btn btn-blue" href="mailto:navigate@compassnai.com?subject=New%20agent"><span>Email Compass Nexus iQ</span></a>
+          <button class="btn" type="button" data-copy="navigate@compassnai.com"><span data-copy-label>navigate@compassnai.com</span></button>
+        </div>
+        <p class="sr" role="status" data-copy-status></p>
+      </section>
+    </main>
+
+    <nav class="switch dock" aria-label="Parts of an agent" data-dock>
+      <b aria-hidden="true"></b>
+      <a href="#goal">Goal</a><a href="#parts">Parts</a><a href="#mind">Mind</a><a href="#tools">Tools</a><a href="#rules">Rules</a><a href="#memory">Memory</a><a href="#build">Build</a><a href="#approval">Approval</a>
+    </nav>
+
+    <footer class="footer">
+      <nav aria-label="Other pages">
+        <a href="../">Home</a><a href="../mobility/">Travel &amp; Mobility</a><a href="../privacy/">Privacy</a>
+      </nav>
+      <p>Technopark, Thiruvananthapuram, Kerala</p>
+      <p>© 2027 Compass Nexus iQ</p>
+    </footer>
+
+    <script defer src="./js/gsap.min.js"></script>
+    <script defer src="./js/ScrollTrigger.min.js"></script>
+    <script defer src="./js/SplitText.min.js"></script>
+    <script type="module" src="./js/page.js"></script>
+  </body>
+</html>

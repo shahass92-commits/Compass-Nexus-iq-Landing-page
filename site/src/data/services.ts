@@ -293,6 +293,8 @@ export const site = {
   place: "Technopark, Thiruvananthapuram, Kerala",
   /** Year in the footer: the site opens on 1 January 2027. */
   year: 2027,
+  /** The page that takes an agent apart. It stands beside this one, in agent-engineering/. */
+  agents: { name: "Agent engineering", href: "agent-engineering/" },
   /** The travel page, which was the home page before this one. */
   travel: { name: "Travel & Mobility", href: "mobility/" },
   beyond: { name: "Mobility, Power & Logistics", href: "#beyond" },

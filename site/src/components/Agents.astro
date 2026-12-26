@@ -1,5 +1,5 @@
 ---
-import { jobs } from "../data/services";
+import { jobs, site } from "../data/services";
 import Lines from "./Lines.astro";
 import Picture from "./Picture.astro";
 /** How an agent is put together, shown on three example jobs. Without scripts all three are listed. */
@@ -13,6 +13,7 @@ import Picture from "./Picture.astro";
         Claude, the AI model made by Anthropic, does the thinking. We engineer what surrounds it: the tools it may use, the
         rules it follows and the moment a person decides.
       </p>
+      <p class="row"><a class="btn" href={site.agents.href}><span>See an agent taken apart</span></a></p>
     </div>
     <div class="agents-pic" data-stop="picture"><Picture name="kit" /></div>
   </div>

@@ -889,6 +889,9 @@ html:not(.motion) .line {
 .agents .lead {
   margin-top: 22px;
 }
+.agents .row {
+  margin-top: 26px;
+}
 .agents-pic {
   width: 100%;
   max-width: 440px;

@@ -1,10 +1,11 @@
 # Compass Nexus iQ
 
-The public website for Compass Nexus iQ, Thiruvananthapuram. Three pages, and one for wrong addresses (`404.html`):
+The public website for Compass Nexus iQ, Thiruvananthapuram. Four pages, and one for wrong addresses (`404.html`):
 
 | Address | Page | Source |
 | --- | --- | --- |
 | `/` | AI & Digital Engineering: eight services and how we engineer agents with Claude | `site/` (Astro, GSAP, three.js) |
+| `/agent-engineering/` | An agent taken apart and built again in 3D, as you scroll | `agent-engineering/` (GSAP, three.js) |
 | `/privacy/` | What the site keeps about visitors | `site/src/pages/privacy.astro` |
 | `/mobility/` | Intelligent Navigation: Compass Travel & Transportation, Opus 5.5 Special Edition | `mobility/index.html`, `assets/css/`, `assets/js/` |
 
@@ -74,12 +75,21 @@ bake/venv/bin/python bake/bake.py agent agent-card   # no name renders them all
 
 The world map in `site/bake/land-110m.json` is Natural Earth data (public domain) in the form of the `world-atlas` package (ISC).
 
+## Change the agent engineering page
+
+`agent-engineering/` is plain files with no build step: edit them in place. The words are in `index.html`, the looks in
+`page.css`. `js/page.js` ties the scenes to the scroll; `js/stage.js` holds the 3D scene and, in its `PIECES` table, where
+each of the 33 pieces of the agent stands when it is taken apart. The robot is the one from `site/bake/agent.py`, with
+parts added inside it, exported from Blender to `model/`; the scripts for those added parts are not in this repository. With reduced motion, without WebGL 2 or if a script fails, the
+page shows the same words with still pictures from `img/`.
+
 ## Structure
 
 ```
 index.html            home page (built from site/)
 assets/home/          files of the home page (built from site/)
 site/                 source of the home page
+agent-engineering/    agent engineering page, with its own scripts, model, fonts and pictures
 mobility/index.html   travel page
 assets/css/style.css  travel page styles (dark / light themes)
 assets/js/main.js     travel page behaviour
