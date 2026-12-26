@@ -3,19 +3,25 @@
       (function () {
         var root = document.documentElement;
         root.classList.add("js");
-        root.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
-        // If the main script never arrives, stop hiding what it would reveal.
+        // Someone whose device asks for less motion can still choose it, with the button in the hero.
+        var chosen = false;
+        try {
+          chosen = localStorage.getItem("motion") === "on";
+        } catch (e) {}
+        root.classList.add(!chosen && matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
+        // On a slow connection, stop hiding what the main script would reveal. It starts the motion when it arrives.
         setTimeout(function () {
-          if (!("ready" in root.dataset)) root.classList.replace("motion", "still");
-        }, 4000);
+          if (!("ready" in root.dataset)) root.dataset.lit = "";
+        }, 3000);
       })();
-    </script><link rel="stylesheet" href="../assets/home/Base.DVYoy5t9.css"></head> <body>  <a class="skip" href="#main">Skip to content</a> <header class="nav"> <a class="brand" href="../" aria-label="Compass Nexus iQ, home page"> <img src="../assets/home/logo.webp" width="32" height="32" alt=""> <span>Compass Nexus iQ</span> </a> <a class="nav-link" href="../">Home</a> </header> <main class="plain" id="main" tabindex="-1"> <h1>Privacy</h1>  <p class="lead">This website is made to be read. It does not ask who you are.</p> <h2>What the site keeps</h2> <p>
-There are no forms, no accounts, no adverts and no visitor tracking on this site, and it sets no cookies. Fonts, pictures and
-    scripts all come from this site itself.
+    </script><link rel="stylesheet" href="../assets/home/Base.Bc4aeW4E.css"></head> <body>  <a class="skip" href="#main">Skip to content</a> <header class="nav"> <a class="brand" href="../" aria-label="Compass Nexus iQ, home page"> <img src="../assets/home/logo.webp" width="32" height="32" alt=""> <span>Compass Nexus iQ</span> </a> <a class="nav-link" href="../">Home</a> </header> <main class="plain" id="main" tabindex="-1"> <h1>Privacy</h1>  <p class="lead">This website is made to be read. It does not ask who you are.</p> <h2>What the site keeps</h2> <p>
+There are no forms, no accounts, no adverts and no visitor tracking on this site, and we set no cookies. Our fonts, pictures
+    and scripts all come from this site itself.
 </p> <p>
-The Travel &amp; Mobility page remembers in your own browser whether you chose the day or the night view. That choice stays on
-    your device, and you can clear it in your browser's settings.
-</p> <h2>Hosting</h2> <p>To send you a page, the company that hosts this site receives your IP address and the name of the page, as every web host does.</p> <h2>When you write to us</h2> <p>
+Your own browser remembers two choices for you: the day or the night view on the Travel &amp; Mobility page, and the moving
+    pictures on the home page, if you start them on a device that asks for less motion. Both stay on your device, and you can clear
+    them in your browser's settings.
+</p> <h2>Hosting</h2> <p>To send you a page, the company that hosts this site receives your IP address and the name of the page, as every web host does. Our host is Netlify, which also adds its own small badge in a corner of the page.</p> <h2>When you write to us</h2> <p>
 If you email us, we receive your address and whatever you choose to write, and we use them to answer you. To have a message
     deleted, write to the same address.
 </p> <h2>Contact</h2> <p>Compass Nexus iQ, Technopark, Thiruvananthapuram, Kerala<br><a href="mailto:navigate@compassnai.com">navigate@compassnai.com</a></p> <p class="dim">In effect from 1 January 2027.</p>  </main> <footer class="footer"> <p>Technopark, Thiruvananthapuram, Kerala</p> <p>© 2027 Compass Nexus iQ</p> </footer>  </body></html>

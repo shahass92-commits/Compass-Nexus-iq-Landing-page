@@ -3,10 +3,15 @@
       (function () {
         var root = document.documentElement;
         root.classList.add("js");
-        root.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
-        // If the main script never arrives, stop hiding what it would reveal.
+        // Someone whose device asks for less motion can still choose it, with the button in the hero.
+        var chosen = false;
+        try {
+          chosen = localStorage.getItem("motion") === "on";
+        } catch (e) {}
+        root.classList.add(!chosen && matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
+        // On a slow connection, stop hiding what the main script would reveal. It starts the motion when it arrives.
         setTimeout(function () {
-          if (!("ready" in root.dataset)) root.classList.replace("motion", "still");
-        }, 4000);
+          if (!("ready" in root.dataset)) root.dataset.lit = "";
+        }, 3000);
       })();
-    </script><link rel="stylesheet" href="/assets/home/Base.DVYoy5t9.css"></head> <body>  <a class="skip" href="#main">Skip to content</a> <header class="nav"> <a class="brand" href="/" aria-label="Compass Nexus iQ, home page"> <img src="/assets/home/logo.webp" width="32" height="32" alt=""> <span>Compass Nexus iQ</span> </a> <a class="nav-link" href="/">Home</a> </header> <main class="plain" id="main" tabindex="-1"> <h1>Page not found</h1>  <p class="lead">There is nothing at this address. It may have moved when the site was rebuilt.</p> <div class="row"><a class="btn btn-blue" href="/"><span>Go to the home page</span></a></div>  </main> <footer class="footer"> <p>Technopark, Thiruvananthapuram, Kerala</p> <p>© 2027 Compass Nexus iQ</p> </footer>  </body></html>
+    </script><link rel="stylesheet" href="/assets/home/Base.Bc4aeW4E.css"></head> <body>  <a class="skip" href="#main">Skip to content</a> <header class="nav"> <a class="brand" href="/" aria-label="Compass Nexus iQ, home page"> <img src="/assets/home/logo.webp" width="32" height="32" alt=""> <span>Compass Nexus iQ</span> </a> <a class="nav-link" href="/">Home</a> </header> <main class="plain" id="main" tabindex="-1"> <h1>Page not found</h1>  <p class="lead">There is nothing at this address. It may have moved when the site was rebuilt.</p> <div class="row"><a class="btn btn-blue" href="/"><span>Go to the home page</span></a></div>  </main> <footer class="footer"> <p>Technopark, Thiruvananthapuram, Kerala</p> <p>© 2027 Compass Nexus iQ</p> </footer>  </body></html>

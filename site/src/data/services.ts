@@ -3,8 +3,9 @@
  * the navigation, the service scenes and the footer are made from this list,
  * in this order.
  *
- * `picture` is the object the dots draw for a service. The objects are modelled
- * in bake/models.js and photographed by bake/bake.mjs.
+ * `picture` is the object the dots draw for a service; `card` is another shot of
+ * it for the glass card in the hero. The objects are modelled and photographed
+ * in bake/ (see the README).
  */
 export interface Item {
   name: string;
@@ -22,6 +23,7 @@ export interface Service {
   lead: string;
   items: Item[];
   picture: string;
+  card?: string;
   /** Colour of the light behind the glass. */
   tint: string;
 }
@@ -33,7 +35,8 @@ export const services: Service[] = [
     short: "AI agents",
     title: ["Custom AI Agents", "& Agentic", "Engineering"],
     lead: "Software that takes a goal, works out the steps and carries them through, inside the tools your team already uses.",
-    picture: "robot",
+    picture: "agent",
+    card: "agent-card",
     tint: "#5aa2ff",
     items: [
       {
@@ -60,7 +63,7 @@ export const services: Service[] = [
     short: "SaaS",
     title: ["SaaS & Product", "Engineering"],
     lead: "Products people log in to every day: one core, with every module built around it.",
-    picture: "laptop",
+    picture: "desk",
     tint: "#6f9bff",
     items: [
       { name: "Custom SaaS Platforms", text: "Multi-tenant products, from first release to scale." },
@@ -123,7 +126,7 @@ export const services: Service[] = [
     short: "Design",
     title: ["Design & Creative", "Intelligence"],
     lead: "How it looks, how it moves and how it explains itself.",
-    picture: "flower",
+    picture: "bloom",
     tint: "#ff7fae",
     items: [
       { name: "UI/UX Design", text: "" },

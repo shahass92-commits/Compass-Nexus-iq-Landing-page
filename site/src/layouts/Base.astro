@@ -56,11 +56,16 @@ const moved = "live stats corridor landmark daynight twin process highway fleet 
       (function () {
         var root = document.documentElement;
         root.classList.add("js");
-        root.classList.add(matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
-        // If the main script never arrives, stop hiding what it would reveal.
+        // Someone whose device asks for less motion can still choose it, with the button in the hero.
+        var chosen = false;
+        try {
+          chosen = localStorage.getItem("motion") === "on";
+        } catch (e) {}
+        root.classList.add(!chosen && matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : "motion");
+        // On a slow connection, stop hiding what the main script would reveal. It starts the motion when it arrives.
         setTimeout(function () {
-          if (!("ready" in root.dataset)) root.classList.replace("motion", "still");
-        }, 4000);
+          if (!("ready" in root.dataset)) root.dataset.lit = "";
+        }, 3000);
       })();
     </script>
   </head>

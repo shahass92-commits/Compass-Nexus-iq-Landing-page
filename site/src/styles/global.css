@@ -468,19 +468,29 @@ h1 {
     0 30px 40px -18px rgba(30, 58, 120, 0.45);
   transform: translateZ(calc(var(--tile, 140px) * -0.1));
 }
-.tile img {
+.shot {
+  position: relative;
+  display: block;
   width: 116%;
-  max-width: none;
-  height: auto;
+  aspect-ratio: 1;
   margin: -9% -8% 0;
   pointer-events: none;
   transform: translateZ(calc(var(--tile, 140px) * 0.13));
 }
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The agent is shown from the waist up; its legs go down into the glass. */
+.bust .shot img {
+  mask: linear-gradient(#000 82%, transparent 99%);
+}
 @media (hover: hover) {
-  .tile img {
+  .shot {
     transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
   }
-  .tile:hover img {
+  .tile:hover .shot {
     transform: translateZ(calc(var(--tile, 140px) * 0.24)) translateY(-3%);
   }
 }
@@ -509,7 +519,8 @@ h1 {
 .pause {
   position: absolute;
   z-index: 4;
-  right: var(--gutter);
+  /* Not on the right: the host lays its badge there. */
+  left: var(--gutter);
   bottom: 22px;
 }
 .pause svg {
@@ -559,8 +570,106 @@ html:not(.js) .tile {
   height: 100%;
   mask: radial-gradient(circle, #000 1.75px, transparent 2.2px) 0 0 / 4.4px 4.4px;
 }
-.dots .picture img {
+.dots .picture :is(img, .sign) {
   visibility: hidden;
+}
+
+/* The bar of the iQ sign on the agent's ear: an antenna that turns into the tail of the Q (components/Sign.astro). */
+.sign {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: #1f62ff;
+}
+.sign .glow {
+  fill: currentColor;
+  opacity: 0.2;
+}
+.sign .turn {
+  transform: rotate(-105deg);
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sign .long {
+  transform: scaleX(1.55);
+  transition: transform 1.1s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.sign .light {
+  opacity: 0;
+  transform: translateX(60px);
+  transition: opacity 0.4s;
+}
+[data-q] > .sign .turn,
+.tile:is([data-q], :hover, :focus-visible) .sign .turn {
+  transform: rotate(360deg);
+  transition: transform 1.7s cubic-bezier(0.62, 0, 0.18, 1);
+}
+[data-q] > .sign .long,
+.tile:is([data-q], :hover, :focus-visible) .sign .long {
+  transform: none;
+  transition: transform 1.7s cubic-bezier(0.62, 0, 0.18, 1);
+}
+[data-q] > .sign .light {
+  opacity: 1;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign {
+  animation: hues 1.7s linear;
+}
+/* The bar locks into the gap with a flash, and keeps its light. */
+.tile:is([data-q], :hover, :focus-visible) .sign .light {
+  opacity: 1;
+  transition: opacity 0.35s 1.45s;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign .light {
+  animation: breathe 3.4s 1.9s ease-in-out infinite;
+}
+.motion .tile:is([data-q], :hover, :focus-visible) .sign .glow {
+  animation: flash 1.1s 1.42s ease-out both;
+}
+.still .sign * {
+  transition: none !important;
+}
+html:not(.js) .sign :is(.turn, .long) {
+  transform: none;
+}
+[data-halted] .sign,
+[data-halted] .sign :is(.light, .glow) {
+  animation-play-state: paused !important;
+}
+@keyframes hues {
+  25% {
+    color: #0db8f2;
+  }
+  50% {
+    color: #0fc89a;
+  }
+  75% {
+    color: #8047ff;
+  }
+}
+@keyframes flash {
+  0% {
+    opacity: 0.2;
+  }
+  22% {
+    opacity: 0.85;
+    fill: #7fe6ff;
+  }
+  100% {
+    opacity: 0.32;
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateX(60px);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateX(84px);
+  }
 }
 
 /* ------------------------------------------------------------------- letters */
@@ -613,6 +722,48 @@ html:not(.motion) .line {
 .stage {
   display: none;
 }
+/* The name on the glass. It stands behind the dots, so they pass in front of it. */
+.word {
+  position: absolute;
+  bottom: var(--foot);
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-content: center;
+  color: var(--ink);
+  font: 400 var(--size) / 1.1 var(--show);
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+  perspective: 600px;
+}
+.word > * {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+.word b {
+  display: inline-block;
+  font-weight: 400;
+}
+.word i {
+  align-self: end;
+  width: 0.135em;
+  height: 0.135em;
+  margin: 0 0 0.235em 0.07em;
+  border-radius: 50%;
+  background: var(--blue);
+}
+/* Headings are written as they are reached, in blue that dries to ink. */
+.c {
+  opacity: 0;
+  color: var(--blue);
+}
+.wrote .c {
+  opacity: 1;
+  color: inherit;
+  transition:
+    opacity 0.28s calc(var(--i) * 24ms),
+    color 1s calc(var(--i) * 24ms + 0.14s);
+}
 .words {
   position: relative;
 }
@@ -630,6 +781,9 @@ html:not(.motion) .line {
 }
 .service .head {
   margin-bottom: 22px;
+}
+.service .row {
+  margin-top: 26px;
 }
 .items {
   display: grid;
@@ -1022,7 +1176,72 @@ html:not(.js) .bench .switch {
     display: inline;
   }
 }
-@media (min-width: 1000px) and (min-aspect-ratio: 6/5) {
+/* The one sheet of glass, above the words. They fade out as they pass under it. */
+@media (max-width: 699px), (max-aspect-ratio: 6/5) {
+  .js .services {
+    --glass: clamp(286px, 47svh, 600px);
+    --size: clamp(2.5rem, min(12vw, 7svh), 5rem);
+    --foot: 12px;
+  }
+  .js .track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .js .stage {
+    position: sticky;
+    top: 0;
+    display: block;
+    grid-area: 1 / 1;
+    align-self: start;
+    height: calc(76px + var(--glass));
+    padding-top: 76px;
+  }
+  .js .stage.front {
+    z-index: 3;
+    pointer-events: none;
+  }
+  .js .stage .frame {
+    height: 100%;
+    border-radius: 34px;
+  }
+  .js .stage .rim {
+    inset: 76px 0 0;
+    border-radius: 34px;
+    pointer-events: auto;
+  }
+  .js .stage .picture {
+    position: absolute;
+    top: 82px;
+    left: 50%;
+    width: min(94%, var(--glass) - var(--size) - 14px);
+    transform: translateX(-50%);
+  }
+  .js .words {
+    grid-area: 1 / 1;
+    padding: calc(76px + var(--glass)) 0 10svh;
+  }
+  .js .own {
+    display: none;
+  }
+  .js .service {
+    position: relative;
+    z-index: 2;
+    min-height: calc((100svh - 76px - var(--glass)) * 1.15);
+    /* Out to the edge of the screen: the mask would cut the shadows of what is inside. */
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 30px var(--gutter) 20svh;
+    scroll-margin-top: calc(84px + var(--glass));
+    mask: linear-gradient(transparent var(--cut, -60px), #000 calc(var(--cut, -60px) + 34px));
+  }
+  .js .service a {
+    scroll-margin-top: calc(130px + var(--glass));
+  }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 6/5) {
+  .js .services {
+    --size: clamp(2.2rem, min(6.2vw, 11svh), 6.5rem);
+    --foot: clamp(10px, 2.6svh, 28px);
+  }
   .agents-top {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
@@ -1051,9 +1270,9 @@ html:not(.js) .bench .switch {
   }
   .stage .picture {
     position: absolute;
-    top: 50%;
+    top: calc(50% - var(--size) * 0.5);
     left: 50%;
-    width: min(96%, 100svh - 210px);
+    width: min(94%, 100svh - 206px - var(--size));
     transform: translate(-50%, -50%);
   }
   .js .words {
@@ -1085,7 +1304,7 @@ html:not(.js) .bench .switch {
     margin: -72px auto 20px;
   }
 }
-@media (max-width: 999px), (max-aspect-ratio: 6/5) {
+@media (max-width: 699px), (max-aspect-ratio: 6/5) {
   .letters {
     grid-template-columns: minmax(0, 1fr);
     padding: 8svh var(--gutter) 12svh;
@@ -1102,7 +1321,23 @@ html:not(.js) .bench .switch {
     gap: 58px;
   }
 }
-@media (min-width: 1000px) and (min-aspect-ratio: 6/5) and (max-height: 780px) {
+/* A phone held sideways. */
+@media (min-width: 700px) and (min-aspect-ratio: 6/5) and (max-height: 520px) {
+  .js .stage {
+    padding: 72px 0 12px;
+  }
+  .stage .rim {
+    inset: 72px 0 12px;
+  }
+  .stage .picture {
+    top: calc(50% + 30px - var(--size) * 0.5);
+    width: min(94%, 100svh - 92px - var(--size));
+  }
+  .js .dock {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 6/5) and (max-height: 780px) {
   .js .service {
     scroll-margin-top: -14px;
   }

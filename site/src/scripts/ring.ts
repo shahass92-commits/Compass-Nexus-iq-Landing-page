@@ -114,6 +114,10 @@ export function initRing(still: boolean) {
       t.style.opacity = (s.show * (0.5 + 0.5 * Math.min(1, (near + 1) * 0.8)) * (1 - past * 0.6)).toFixed(3);
       t.style.zIndex = String(Math.round((near + 1) * 20));
       t.toggleAttribute("data-far", near < -0.35);
+      // The agent finishes its sign when it comes to the front, and lifts the bar again when it leaves.
+      const off = Math.acos(Math.min(1, near));
+      if (still || off < 0.3) t.setAttribute("data-q", "");
+      else if (off > 0.62) t.removeAttribute("data-q");
       // Each sheet stands square to the rim, so it shows its edge at the sides and its face in front.
       sheets[i]!.style.transform = `rotateX(${(-4 - lean.y * 5).toFixed(2)}deg) rotateY(${(Math.cos(a) * 27 + lean.x * 6).toFixed(2)}deg)`;
     });
@@ -123,7 +127,19 @@ export function initRing(still: boolean) {
   addEventListener("resize", size);
   size();
   void document.fonts.ready.then(size);
-  if (still) pause.hidden = true;
+  if (still) {
+    // The device asks for less motion. The button offers it all the same.
+    pause.setAttribute("aria-pressed", "true");
+    pause.setAttribute("aria-label", "Play the animations");
+    pause.addEventListener("click", () => {
+      try {
+        localStorage.setItem("motion", "on");
+      } catch {
+        return;
+      }
+      location.reload();
+    });
+  }
   new IntersectionObserver(([e]) => (seen = e!.isIntersecting)).observe(hero);
 
   gsap.ticker.add((_t, ms) => {
@@ -191,10 +207,11 @@ export function initRing(still: boolean) {
   addEventListener("pointercancel", drop);
   ring.addEventListener("click", (e) => moved > 8 && e.preventDefault(), true);
 
-  pause.addEventListener("click", () => {
+  if (!still) pause.addEventListener("click", () => {
     halted = !halted;
     throwing = 0;
     pause.setAttribute("aria-pressed", String(halted));
+    hero.toggleAttribute("data-halted", halted);
   });
 
   return {
