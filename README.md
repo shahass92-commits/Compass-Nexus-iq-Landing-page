@@ -53,10 +53,14 @@ How it moves:
 With reduced motion, or without WebGL or JavaScript, the same pictures and text stand still. On a device that asks for
 less motion the button in the hero starts it all the same, and the browser remembers that choice.
 
-The pictures are our own 3D models, built and lit in Blender without opening it:
+The two robots come from portraits: `site/bake/figure.webp`, the agent in its iQ jacket, trousers and shoes, and
+`site/bake/helmet.webp`. `python bake/figure.py` (pillow, numpy, scipy) makes their pictures, their relief and the place
+of the ear, where the page draws the blue bar.
 
-- `site/bake/agent.py`: the agent, its iQ jacket and the ear that is the ring of the Q
-- `site/bake/things.py`: everything else, from the compass to the rocket
+The other pictures are our own 3D models, built and lit in Blender without opening it:
+
+- `site/bake/things.py`: from the compass to the rocket
+- `site/bake/agent.py`: an earlier model of the agent; `things.py` takes its iQ mark, cloth and colours from it
 - `site/bake/screens.py`: what stands on the screens of the laptop, the tablet and the phone
 - `site/bake/kit.py`, `studio.py`: shapes and materials; lights and camera
 
@@ -66,7 +70,7 @@ They are rendered into `site/public/assets/home/dots/`. Run this only after chan
 cd site
 python3.11 -m venv bake/venv
 bake/venv/bin/pip install bpy==4.5.18 pillow numpy fonttools brotli
-bake/venv/bin/python bake/bake.py agent agent-card   # no name renders them all
+bake/venv/bin/python bake/bake.py cloud compass   # no name renders them all
 ```
 
 The world map in `site/bake/land-110m.json` is Natural Earth data (public domain) in the form of the `world-atlas` package (ISC).

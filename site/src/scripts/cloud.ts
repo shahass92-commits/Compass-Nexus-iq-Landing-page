@@ -199,7 +199,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     };
     // Six rows of dots, as long as the bar is.
     const ROWS = 6;
-    const COLS = 32;
+    const COLS = 22;
     const own = COUNT - (sign ? ROWS * COLS : 0) - (launch ? Math.round(COUNT * 0.2) : 0);
     let lo = 40;
     let hi = 420;
@@ -278,7 +278,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         shape.z[own + k] = d - 0.45;
       }
       const ring: number[] = [];
-      for (let k = 0; k < own; k++) if (Math.hypot(shape.xy[k * 2]! - sign.o[0], shape.xy[k * 2 + 1]! - sign.o[1]) < 0.115) ring.push(k);
+      for (let k = 0; k < own; k++) if (Math.hypot(shape.xy[k * 2]! - sign.o[0], shape.xy[k * 2 + 1]! - sign.o[1]) < 0.095) ring.push(k);
       shape.bar = { from: own, uv, ring: Int32Array.from(ring), rgb: Float32Array.from(ring.flatMap((k) => [...shape.rgb.subarray(k * 3, k * 3 + 3)])) };
     }
     return shape;
@@ -298,7 +298,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       const k = ring[j]!;
       const dx = xy[k * 2]! - s.sign!.o[0];
       const dy = xy[k * 2 + 1]! - s.sign!.o[1];
-      const run = flash * clamp(1.2 - Math.abs(Math.hypot(dx, dy) / 0.115 - late * 1.5) * 1.6);
+      const run = flash * clamp(1.2 - Math.abs(Math.hypot(dx, dy) / 0.095 - late * 1.5) * 1.6);
       rgb[k * 3] = calm[j * 3]! + (0.2 - calm[j * 3]!) * run;
       rgb[k * 3 + 1] = calm[j * 3 + 1]! + (0.78 - calm[j * 3 + 1]!) * run;
       rgb[k * 3 + 2] = calm[j * 3 + 2]! + (1 - calm[j * 3 + 2]!) * run;
