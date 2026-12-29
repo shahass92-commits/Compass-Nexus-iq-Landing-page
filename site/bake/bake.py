@@ -1,8 +1,9 @@
 """
 Models and photographs the pictures of the page: python bake/bake.py [name ...]
 Writes a colour picture and a depth picture of each to public/assets/home/dots/,
-and the places of the agent's ear and the rocket's engine to src/data/places.json.
+and the place of the rocket's engine to src/data/places.json.
 Needs Python 3.11 with bpy (Blender), pillow, fonttools and brotli; see the README.
+The two robots are not modelled here: figure.py makes their pictures from portraits.
 """
 import json, math, os, sys, tempfile
 import numpy as np
@@ -12,9 +13,9 @@ sys.path.insert(0, HERE)
 
 # name: (model, distance of the camera, height and width of the shadow on the ground, height the camera looks at, its own height)
 SHOTS = {
-    "agent": ("agent", 7.6, -1.62, 0.62), "agent-card": ("agent", 5.25, None, 0, 0.42, 0.75), "desk": ("desk", 8.0, -1.16, 1.7), "phone": ("phone", 5.6, -1.34, 0.8),
+    "desk": ("desk", 8.0, -1.16, 1.7), "phone": ("phone", 5.6, -1.34, 0.8),
     "headset": ("headset", 6.7, -1.02, 1.35), "globe": ("globe", 6.0, -1.34, 1.0), "bloom": ("bloom", 5.9, -1.36, 0.95), "chart": ("chart", 7.0, -1.46, 1.45),
-    "rocket": ("rocket", 6.7, -1.52, 1.15), "rocket-ship": ("rocket_ship", 6.7, None, 0), "rocket-pad": ("rocket_pad", 6.7, -1.52, 1.15), "cloud": ("cloud", 6.5, -1.46, 1.15), "compass": ("compass", 5.7, -1.30, 1.05), "kit": ("kit", 6.9, -1.68, 1.1), "plane": ("plane", 6.9, -1.5, 0.9),
+    "rocket": ("rocket", 6.7, -1.52, 1.15), "rocket-ship": ("rocket_ship", 6.7, None, 0), "rocket-pad": ("rocket_pad", 6.7, -1.52, 1.15), "cloud": ("cloud", 6.5, -1.46, 1.15), "compass": ("compass", 5.7, -1.30, 1.05), "plane": ("plane", 6.9, -1.5, 0.9),
 }
 
 def soft(a, r):
@@ -48,15 +49,15 @@ def develop(folder, name):
         ground = Image.new("RGBA", im.size, tone + (0,)); ground.putalpha(mask); ground.alpha_composite(im); im = ground
     im = im.convert("RGBa").resize((640, 640), Image.LANCZOS).convert("RGBA").filter(ImageFilter.UnsharpMask(0.8, 40, 0))
     im.save(f"{OUT}/{name}.webp", quality=79, method=6, alpha_quality=85)
-    if name not in ("agent-card", "rocket"): relief(f"{folder}/{name}-depth.png", 0.22 if name == "desk" else 1).save(f"{OUT}/{name}-depth.webp", quality=82, method=6)
+    if name != "rocket": relief(f"{folder}/{name}-depth.png", 0.22 if name == "desk" else 1).save(f"{OUT}/{name}-depth.webp", quality=82, method=6)
     print(name, os.path.getsize(f"{OUT}/{name}.webp") // 1024, "KB")
 
 if __name__ == "__main__":
-    import agent, things, studio
+    import things, studio
     os.makedirs(OUT, exist_ok=True); places = json.load(open(PLACES)) if os.path.exists(PLACES) else {}
     with tempfile.TemporaryDirectory() as folder:
         for name in sys.argv[1:] or SHOTS:
             model, dist, _, _, *look = SHOTS[name]
-            marks = studio.photograph(getattr(agent if model == "agent" else things, model), folder, name, dist, *look)
+            marks = studio.photograph(getattr(things, model), folder, name, dist, *look)
             if marks: places[name] = marks; json.dump(places, open(PLACES, "w"), indent=2)
             develop(folder, name)

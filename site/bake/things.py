@@ -189,24 +189,6 @@ def cloud():
     add(g, *beads(smooth([(-0.62, -1.0, 0.16), (-0.42, -1.10, 0.24), (-0.24, -1.17, 0.3)], 10), 0.03, 0.08, metal(0xc6d1e4, 0.12)), *beads(smooth([(0.28, -1.17, 0.3), (0.46, -1.10, 0.24), (0.66, -1.0, 0.16)], 10), 0.03, 0.08, metal(0xc6d1e4, 0.12)))
     return at(turn(g, 0.10, -0.32, 0), 0, 0.24, 0)
 
-def kit():
-    """An agent taken apart: its core, and the tools that plug into it."""
-    g = group(); s = 1.0
-    add(g, puff(1.12, 1.06, 1.06, enamel(WHITE, 0.16), 4.6, 200, 120))
-    face = outline([([(-0.41, 0.24), (0.41, 0.24), (0.43, 0.08), (0.33, -0.24), (0.14, -0.31), (-0.14, -0.31), (-0.33, -0.24), (-0.43, 0.08)], 0.045)], 0.06, 0.014, enamel(0x05070d, 0.05))
-    lip = outline([([(-0.43, 0.26), (0.43, 0.26), (0.455, 0.08), (0.35, -0.26), (0.15, -0.33), (-0.15, -0.33), (-0.35, -0.26), (-0.455, 0.08)], 0.05)], 0.04, 0.012, enamel(BLUE, 0.2))
-    add(g, at(lip, 0, 0.02, 0.515), at(face, 0, 0.02, 0.530))
-    for e in (-1, 1):
-        for i in range(7): add(g, at(outline([([(-0.06, -0.008), (0.06, -0.008), (0.06, 0.008), (-0.06, 0.008)], 0.004)], 0.006, 0.002, lamp(TEAL, 1.5)), e * 0.19 - 0.012 + i * 0.004, 0.09 - i * 0.026, 0.578))
-    parts = [((1.30, 0.06, 0.05), CORAL, 0), ((-1.30, -0.05, 0.05), 0x0fb08d, 1), ((0.05, 1.24, 0), VIOLET, 0), ((-0.04, -1.24, 0), AMBER, 1), ((0.80, 0.80, -0.75), ROSE, 1), ((-0.82, 0.84, 0.42), SKY, 0), ((0.80, -0.82, 0.42), BLUE, 0), ((-0.96, -0.90, 0.20), NAVY, 1)]
-    for (x, y, z), c, kind in parts:
-        v = Vector((x, y, z)); n = v.normalized(); start = 0.62
-        socket = group(disc(0.13, 0.09, metal(0xc9d3e4, 0.14), 0.02), at(ring(0.085, 0.014, lamp(TEAL, 1.2), 60, 12), 0, 0.05, 0)); socket.rotation_mode = "QUATERNION"; socket.rotation_quaternion = Vector((0, 1, 0)).rotation_difference(n); add(g, at(socket, *(n * (0.575 + 0.05 * (abs(n.z) > 0.3)))))
-        add(g, *beads([n * 0.70, v - n * 0.27], 0.036, 0.086, metal(0xb9c6dc, 0.12)))
-        add(g, at(ball(0.255, enamel(c, 0.10), 64) if kind else box(0.44, 0.44, 0.44, 0.12, enamel(c, 0.12), 12), x, y, z))
-        if not kind: add(g, at(turn(disc(0.09, 0.03, enamel(WHITE, 0.2), 0.01), pi / 2), x, y, z + 0.222))
-    return at(turn(g, 0.22, -0.46, 0.04), 0, 0.04, 0)
-
 def plane():
     """A message on its way, its path set in beads."""
     g = group(); V = {"nose": (1.5, 0.62, 0), "left": (-1.16, 0.5, 0.98), "right": (-1.0, 0.72, -1.0), "foldL": (-0.92, 0.1, 0.15), "foldR": (-0.92, 0.14, -0.13), "keel": (-0.78, -0.62, 0.02)}

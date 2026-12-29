@@ -1,6 +1,5 @@
 ---
 import places from "../data/places.json";
-import { BAR } from "../scripts/sign";
 /**
  * The bar of the iQ sign, laid over the agent's ear in a picture. It stands up
  * as an antenna until its parent carries `data-q`; then it turns into the gap
@@ -10,9 +9,9 @@ interface Props {
   on: "agent" | "agent-card";
 }
 const { on } = Astro.props;
-const { o, x, y } = places[on];
+const { o, x, y, bar } = places[on];
 const m = [x[0]! - o[0]!, x[1]! - o[1]!, y[0]! - o[0]!, y[1]! - o[1]!].map((v) => ((v * 1000) / 300).toFixed(4));
-const { long, wide } = BAR;
+const { long, wide } = bar;
 ---
 
 <svg class="sign" viewBox="0 0 1000 1000" aria-hidden="true">
@@ -26,7 +25,7 @@ const { long, wide } = BAR;
   </defs>
   <g transform={`matrix(${m} ${o[0]! * 1000} ${o[1]! * 1000})`}>
     <g class="turn">
-      <g transform={`translate(${BAR.x} ${BAR.y}) rotate(${BAR.slant})`}>
+      <g transform={`translate(${bar.x} ${bar.y}) rotate(${bar.slant})`}>
         <g class="long">
           <rect class="glow" x="-22" y={-wide / 2 - 22} width={long + 44} height={wide + 44} rx="36"></rect>
           <rect class="glow" x="-10" y={-wide / 2 - 10} width={long + 20} height={wide + 20} rx="24"></rect>

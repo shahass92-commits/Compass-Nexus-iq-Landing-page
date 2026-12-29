@@ -1,7 +1,7 @@
 /**
  * One cloud of dots for the whole page. It lies as a turning compass dial under
  * the headline, gathers into a photographed object for each section and ends as the
- * company name. A pointer or finger pushes the dots aside; springs bring them back.
+ * solid letters of the company name (word.ts). A pointer or finger pushes the dots aside; springs bring them back.
  *
  * The dots are moved here rather than in a shader because each one carries its
  * own speed: that is what gives the hole its soft, late-closing edge.
@@ -10,6 +10,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, OrthographicCamera, 
 import { clearOf, dial, type Plane } from "./dial";
 import { built, BUILD, DONE, height, spark, thrust, type Site } from "./launch";
 import { barAt, barTint, TURN, type Place } from "./sign";
+import { createWord, type Word } from "./word";
 
 /** A shape: for each dot a place (0–1 in its box), a relief, a colour and a size. */
 interface Shape {
@@ -121,7 +122,8 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       varying vec3 v; varying float px;
       void main() {
         v = tint; px = size * dpr;
-        gl_Position = projectionMatrix * vec4(position.xy, 0., 1.);
+        // A dot without size is not drawn at all, not even as a speck.
+        gl_Position = size < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * vec4(position.xy, 0., 1.);
         gl_PointSize = px + 1.5;
       }`,
     fragmentShader: `
@@ -199,7 +201,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     };
     // Six rows of dots, as long as the bar is.
     const ROWS = 6;
-    const COLS = 32;
+    const COLS = 22;
     const own = COUNT - (sign ? ROWS * COLS : 0) - (launch ? Math.round(COUNT * 0.2) : 0);
     let lo = 40;
     let hi = 420;
@@ -278,7 +280,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         shape.z[own + k] = d - 0.45;
       }
       const ring: number[] = [];
-      for (let k = 0; k < own; k++) if (Math.hypot(shape.xy[k * 2]! - sign.o[0], shape.xy[k * 2 + 1]! - sign.o[1]) < 0.115) ring.push(k);
+      for (let k = 0; k < own; k++) if (Math.hypot(shape.xy[k * 2]! - sign.o[0], shape.xy[k * 2 + 1]! - sign.o[1]) < 0.095) ring.push(k);
       shape.bar = { from: own, uv, ring: Int32Array.from(ring), rgb: Float32Array.from(ring.flatMap((k) => [...shape.rgb.subarray(k * 3, k * 3 + 3)])) };
     }
     return shape;
@@ -298,7 +300,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       const k = ring[j]!;
       const dx = xy[k * 2]! - s.sign!.o[0];
       const dy = xy[k * 2 + 1]! - s.sign!.o[1];
-      const run = flash * clamp(1.2 - Math.abs(Math.hypot(dx, dy) / 0.115 - late * 1.5) * 1.6);
+      const run = flash * clamp(1.2 - Math.abs(Math.hypot(dx, dy) / 0.095 - late * 1.5) * 1.6);
       rgb[k * 3] = calm[j * 3]! + (0.2 - calm[j * 3]!) * run;
       rgb[k * 3 + 1] = calm[j * 3 + 1]! + (0.78 - calm[j * 3 + 1]!) * run;
       rgb[k * 3 + 2] = calm[j * 3 + 2]! + (1 - calm[j * 3 + 2]!) * run;
@@ -386,63 +388,19 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     return shape;
   }
 
-  /** The company name on an upright grid, taken from the real text on the page. */
-  function fromText(stop: Stop): Shape {
-    const box = stop.el.getBoundingClientRect();
-    const scale = 2;
-    const c = document.createElement("canvas");
-    c.width = Math.max(2, Math.round(box.width * scale));
-    c.height = Math.max(2, Math.round(box.height * scale));
-    const g = c.getContext("2d", { willReadFrequently: true })!;
-    const style = getComputedStyle(stop.el);
-    g.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-    if ("letterSpacing" in g) g.letterSpacing = `${(parseFloat(style.letterSpacing) || 0) * scale}px`;
-    g.textBaseline = "alphabetic";
-    stop.el.querySelectorAll("span").forEach((line) => {
-      const r = line.getBoundingClientRect();
-      const m = g.measureText(line.textContent!);
-      const mid = (r.top + r.height / 2 - box.top) * scale;
-      g.fillText(line.textContent!, (r.left - box.left) * scale, mid + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-    });
-    const data = g.getImageData(0, 0, c.width, c.height).data;
-    const walk = (cells: number, visit?: (x: number, y: number, a: number) => void) => {
-      const step = c.width / cells;
-      let n = 0;
-      for (let y = step / 2; y < c.height; y += step)
-        for (let x = step / 2; x < c.width; x += step) {
-          // How much of the square the letter covers: small dots round off its curves and slants.
-          let a = 0;
-          for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) a += data[(clamp((y + v * step * 0.33) | 0, 0, c.height - 1) * c.width + clamp((x + u * step * 0.33) | 0, 0, c.width - 1)) * 4 + 3]!;
-          a /= 9 * 255;
-          if (a < 0.16) continue;
-          visit?.(x / c.width, y / c.height, a);
-          n++;
-        }
-      return n;
-    };
-    let lo = 40;
-    // Never finer than four pixels: the grid itself should be readable.
-    let hi = Math.max(42, Math.round(box.width / (small ? 2.9 : 4.3)));
-    if (walk(hi) > COUNT)
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (walk(mid) > COUNT) hi = mid;
-        else lo = mid;
-      }
-    else lo = hi;
-    const shape = empty(lo);
-    const found: number[] = [];
-    walk(lo, (x, y, a) => found.push(x, y, a));
-    const order = shuffle(found.length / 3);
+  /** The company name: the dots stand on the face of its letters, in blue until the letters fill. */
+  function fromWord(w: Word): Shape {
+    w.measure();
+    w.pose(0, 0);
+    const shape = empty(1);
+    const span = w.place.reduce((most, v, i) => (i % 3 ? most : Math.max(most, v)), 0) * 2;
     for (let k = 0; k < COUNT; k++) {
+      shape.xy[k * 2] = w.place[k * 3]! / span + 0.5;
+      shape.xy[k * 2 + 1] = 1 - w.high[k]!;
       // Dots the name does not need wait, unseen, behind the ones it does.
-      const j = order[k % order.length]! * 3;
-      shape.xy[k * 2] = found[j]!;
-      shape.xy[k * 2 + 1] = found[j + 1]!;
-      shape.size[k] = k < order.length ? 0.74 * Math.sqrt(found[j + 2]!) : 0;
-      // From the ink of the text to the blue of the sign, along the name.
-      const q = ease(clamp(found[j]! * 1.25 - 0.2));
-      shape.rgb.set([0.08 - 0.04 * q, 0.13 + 0.23 * q, 0.32 + 0.68 * q], k * 3);
+      shape.size[k] = k < w.used ? 0.62 + 0.3 * noise(k, 8) : 0;
+      const q = noise(k, 9);
+      shape.rgb.set(q < 0.24 ? [0.09, 0.17, 0.36] : q > 0.93 ? [0.1, 0.74, 0.62] : [0.05 + 0.2 * noise(k, 10), 0.33 + 0.16 * noise(k, 10), 1], k * 3);
     }
     return shape;
   }
@@ -477,6 +435,9 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   let stirred = 0;
   let life = 0;
   let gone = false;
+  let word: Word | null = null;
+  /** How far the solid letters have filled, from the ground (0) to the top (1). */
+  let rise = 0;
   const turn = { x: 0, y: 0 };
   const hand = { x: -9999, y: -9999, on: false, px: -9999, py: -9999, force: 0 };
 
@@ -492,7 +453,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     camera.updateProjectionMatrix();
     for (const s of stops) {
       s.el = s.box();
-      if (s.shape && s.kind === "text") s.shape = fromText(s);
+      if (s.shape && word && s.kind === "text") s.shape = fromWord(word);
     }
     wake();
   }
@@ -556,7 +517,9 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     // seconds after the page was last scrolled or touched. Then it comes to rest and the drawing stops.
     const solidA = A.kind === "picture";
     const solidB = B.kind === "picture";
-    const lively = now - stirred < 3600 && (m < 0.5 ? solidA : solidB);
+    const nameA = A.kind === "text" ? word : null;
+    const nameB = B.kind === "text" ? word : null;
+    const lively = now - stirred < (nameB && m > 0.5 ? 9000 : 3600) && (m < 0.5 ? solidA || !!nameA : solidB || !!nameB);
     life += ((lively ? 1 : 0) - life) * (1 - Math.exp(-dt * (lively ? 1.8 : 2.6)));
     if (life < 0.004) life = 0;
     const t = now / 1000;
@@ -599,6 +562,20 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
       }
       layBar(s);
     }
+    // The name: its letters fill once the dots stand in their places, and sway a little on their floor.
+    const near = nameA ? 1 - m : nameB ? m : 0;
+    if (near > 0.94 && word!.solid) rise = Math.min(1, rise + dt / 1.5);
+    else rise = Math.max(0, rise - dt * 3.4);
+    if (rise > 0 && rise < 1) turning = true;
+    const rn = nameA ? ra : rb;
+    if (near) word!.pose(turn.x * 0.15 + Math.sin(t * 0.55) * 0.13 * life, turn.y * 0.035);
+    const M = word?.matrix ?? [];
+    const veil = (i: number, x: number, y: number) => {
+      if (!rise) return 1;
+      const wait = clamp((word!.high[i]! - rise * 1.3 + 0.24) / 0.2);
+      if (hand.force < 0.01 || wait === 1) return wait;
+      return Math.max(wait, clamp(hand.force * (1.1 - Math.hypot(x - hx, y - hy) / reach) * 1.9));
+    };
     const whirl = solidA && solidB ? 1.9 : 1.1;
     const spread = Math.min(W, H) * 0.34;
     const sparks = sa.rocket?.from ?? COUNT;
@@ -631,13 +608,28 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
         if (Y > 0 && sa.z[i]! > 0) lit = clamp(1 - Math.abs(X) / Y / 0.3);
         ax = ra.left + sx;
         ay = ra.top + sy;
-      } else {
+      } else if (!nameA) {
         ax = ra.left + sa.xy[i2]! * ra.width;
         ay = ra.top + sa.xy[i2 + 1]! * ra.height;
         inkA *= dayA;
-      }
+      } else ax = ay = 0;
       let bx = rb.left + sb.xy[i2]! * rb.width;
       let by = rb.top + sb.xy[i2 + 1]! * rb.height;
+      let inkB = sb.size[i]! * dayB;
+      if (near) {
+        const x = word!.place[i3]!;
+        const y = word!.place[i3 + 1]!;
+        const z = word!.place[i3 + 2]!;
+        const w = M[3]! * x + M[7]! * y + M[11]! * z + M[15]!;
+        bx = rn.left + (0.5 + (0.5 * (M[0]! * x + M[4]! * y + M[8]! * z + M[12]!)) / w) * rn.width;
+        by = rn.top + (0.5 - (0.5 * (M[1]! * x + M[5]! * y + M[9]! * z + M[13]!)) / w) * rn.height;
+        inkB = sb.size[i]! * word!.grain * veil(i, bx, by);
+        if (nameA) {
+          ax = bx;
+          ay = by;
+          inkA = inkB;
+        }
+      }
       let swell = 1;
       if (solidA && own < 1) {
         const x = ax - midAx;
@@ -737,7 +729,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
 
       const h = (heat[i] = heat[i]! * cool);
       const glow = h * (onText ? 1 : 0.4);
-      size[i] = Math.max(0, inkA * (1 + lit * 0.3) * (1 - own) + sb.size[i]! * dayB * own) * swell * (1 + glow * 0.5) + (kind === "dial" && inkA > 0.4 ? Math.min(1, glow * 2) * 3 : 0);
+      size[i] = Math.max(0, inkA * (1 + lit * 0.3) * (1 - own) + inkB * own) * swell * (1 + glow * 0.5) + (kind === "dial" && inkA > 0.4 ? Math.min(1, glow * 2) * 3 : 0);
       let r = sa.rgb[i3]!;
       let g = sa.rgb[i3 + 1]!;
       let b = sa.rgb[i3 + 2]!;
@@ -763,6 +755,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     }
     aPos.needsUpdate = aCol.needsUpdate = aSize.needsUpdate = true;
     renderer.render(scene, camera);
+    if (near && rn.bottom > 0 && rn.top < H) word!.draw(rise, { x: hx - rn.left, y: hy - rn.top, force: hand.force, reach });
     // Nothing left to move: stop drawing until something is touched or scrolled.
     quiet = moving < 1.2 && place === goal && Number.isInteger(goal) && !life && !lively && !turning ? quiet + 1 : 0;
     if (quiet < 14) raf = requestAnimationFrame(frame);
@@ -771,7 +764,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
   /* ------------------------------------------------------------------ start */
   await document.fonts.ready;
   const fill = async (s: Stop) => {
-    s.shape = s.kind === "text" ? fromText(s) : s.kind === "dial" ? fromDial() : await fromPicture(s);
+    s.shape = s.kind === "text" ? fromWord((word ??= createWord(s.el, COUNT, small, noise))) : s.kind === "dial" ? fromDial() : await fromPicture(s);
   };
   try {
     await fill(stops[0]!);
@@ -833,6 +826,7 @@ export async function createCloud(canvas: HTMLCanvasElement, specs: StopSpec[]):
     },
     dispose() {
       gone = true;
+      word?.dispose();
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", seen);
       geometry.dispose();

@@ -482,9 +482,10 @@ h1 {
   width: 100%;
   height: 100%;
 }
-/* The agent is shown from the waist up; its legs go down into the glass. */
-.bust .shot img {
-  mask: linear-gradient(#000 82%, transparent 99%);
+/* The agent stands on the glass in full height, its helmet above the edge. */
+.whole .shot {
+  width: 124%;
+  margin: -19% -12% 0;
 }
 @media (hover: hover) {
   .shot {
@@ -994,19 +995,35 @@ html:not(.js) .bench .switch {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* The name at the end, on a floor of dots. On a phone its canvas reaches both edges of the screen, so the floor can fade out. */
 .matrix {
-  width: 100%;
-  margin-top: clamp(28px, 6svh, 70px);
-  color: #c3cddf;
-  font: 800 clamp(3rem, 18.6vw, 9rem) / 0.98 var(--text);
-  letter-spacing: -0.03em;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(100% + var(--gutter) * 2);
+  height: clamp(230px, 68vw, 430px);
+  margin-bottom: 10px;
+  color: #152a58;
+  font: 740 clamp(3rem, 18vw, 7.5rem) / 0.98 var(--text);
+  letter-spacing: -0.018em;
+  text-align: center;
   white-space: nowrap;
+}
+.matrix canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .matrix span {
   display: block;
 }
-.dots .matrix {
-  color: transparent;
+.matrix b {
+  color: #1754f7;
+  font-weight: inherit;
+}
+.dots .matrix p {
+  visibility: hidden;
 }
 
 /* Links land clear of the bar at the top. */
@@ -1058,6 +1075,15 @@ html:not(.js) .bench .switch {
 
 /* -------------------------------------------------------------- wide screens */
 @media (min-width: 640px) {
+  .matrix {
+    width: 100%;
+    max-width: 1500px;
+    height: clamp(220px, 27vw, 420px);
+    font-size: min(9.4vw, 9.6rem);
+  }
+  .matrix span {
+    display: inline;
+  }
   .items:not(.chips) {
     grid-template-columns: 1fr 1fr;
   }
@@ -1074,12 +1100,6 @@ html:not(.js) .bench .switch {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-  }
-  .matrix {
-    font-size: min(9.35vw, 12.5rem);
-  }
-  .matrix span {
-    display: inline;
   }
 }
 /* The one sheet of glass, above the words. They fade out as they pass under it. */
