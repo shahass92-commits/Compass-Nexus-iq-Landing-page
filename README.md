@@ -41,6 +41,9 @@ How it moves:
   can be dragged and have a pause button.
 - `scripts/cloud.ts`: one cloud of dots (three.js) for the whole page. It starts as the compass in the hero,
   becomes a picture for each section and ends as the company name. A pointer or finger pushes it aside.
+- `scripts/word.ts`: the company name at the end, in solid letters on a floor of dots. The cloud gathers into their
+  shape, they fill from the ground up, and they open into dots again under a pointer or a finger. Their outlines are in
+  `data/letters.json`, made from the Inter font by `site/bake/letters.py`.
 - `scripts/sign.ts` and `components/Sign.astro`: the blue bar on the agent's ear. It stands up as an antenna, then
   turns, changing colour, into the gap of the Q and lights up: when the agent's card reaches the front of the hero,
   and when its section is reached.

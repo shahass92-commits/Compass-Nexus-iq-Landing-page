@@ -42,12 +42,13 @@ export function initRing(still: boolean) {
     const foot = narrow ? 24 : 28;
     // From the top: the bar, the furthest card, the words, the nearest card. The cards take what the words leave;
     // where that is too little, the section grows past the screen.
-    const left = (view - 82 - gap * 2 - words - foot) / 1.98;
+    const left = (view - 82 - gap * 2 - words - foot) / 2.12;
     const tile = Math.round(narrow ? Math.min(W * 0.31, 136, Math.max(96, left)) : Math.min(W * 0.125, 212, Math.max(112, left)));
     ring.style.setProperty("--tile", `${tile}px`);
     const front = tile * 1.25;
     const back = (front * (1 - q)) / (1 + q);
-    const pop = tile * 0.1;
+    // How far the agent's helmet stands out above its card.
+    const pop = tile * 0.19;
     const top = 82 + pop / 2;
     hero.style.minHeight = `max(100svh, ${Math.round(top + back + gap + words + gap + pop + front + foot)}px)`;
     H = hero.clientHeight;
